@@ -96,7 +96,14 @@ class ReferralLinkTest extends TestCase
         $elif = $this->registrar(['name' => 'Elif Kaya']);
 
         $this->actingAs($ahmet);
-        $this->get(route('panel.links'))->assertOk()->assertSee('Linklerim')->assertSee('Uzungöl');
+        $this->get(route('panel.links'))->assertOk()->assertSee('Linklerim')->assertSee('Yeni link');
+
+        // Yeni link penceresi: aranabilir tur seçimi, kayda açık turlar ve önerilen kontenjan.
+        Livewire::test(Links::class)->call('openCreate')
+            ->assertSet('creating', true)
+            ->assertSet('quota', (string) ReferralLink::DEFAULT_QUOTA)
+            ->assertSee('Tur ara…')
+            ->assertViewHas('tourOptions', fn (array $options) => collect($options)->pluck('label')->contains('Uzungöl'));
 
         Livewire::test(Links::class)->set('tourId', (string) $tour->id)->call('create')->assertHasNoErrors();
         $link = ReferralLink::query()->sole();
@@ -361,5 +368,133 @@ class ReferralLinkTest extends TestCase
         $row = TourCommission::query()->where('tour_departure_id', $tour->id)->where('user_id', $user->id)->first();
 
         return [(float) $row?->amount, (float) $row?->referral_amount];
+    }
+
+    // ---------- Kontenjan ve linkten gelen talepler ----------
+
+    public function test_staff_sets_a_request_quota_and_the_link_closes_when_it_fills(): void
+    {
+        Mail::fake();
+
+        $tour = $this->tour();
+        $ahmet = $this->guide(['name' => 'Ahmet Yıldız']);
+        $this->actingAs($ahmet);
+
+        Livewire::test(Links::class)->call('openCreate')->set('tourId', (string) $tour->id)->set('quota', '0')->call('create')->assertHasErrors('quota');
+        Livewire::test(Links::class)->call('openCreate')->set('tourId', (string) $tour->id)->set('quota', '501')->call('create')->assertHasErrors('quota');
+        Livewire::test(Links::class)->call('openCreate')->set('tourId', (string) $tour->id)->set('quota', '2')->call('create')
+            ->assertHasNoErrors()->assertSet('creating', false);
+
+        $link = ReferralLink::query()->sole();
+        $this->assertSame(2, $link->quota);
+        $this->assertSame(2, $link->remainingSlots());
+
+        $this->join($link)->assertRedirect(route('contact.thanks'));
+        $this->join($link, ['name' => 'Can Demir'])->assertRedirect(route('contact.thanks'));
+
+        $link->refresh();
+        $this->assertTrue($link->isFull());
+        $this->assertSame('full', $link->endReason());
+        $this->assertFalse($link->isActive());
+
+        // Dolan link: sayfa "kontenjan doldu" der, gönderilen form normal forma döner.
+        $this->app->forgetScopedInstances();
+        $this->get(route('join', ['tur' => $tour->id, 'ref' => $link->code]))->assertOk()
+            ->assertSee('Bu bağlantının kontenjanı doldu')
+            ->assertDontSee('data-join-form', false);
+
+        $this->join($link, ['name' => 'Fazla Kişi'])
+            ->assertRedirect(route('join', ['tur' => $tour->id]))
+            ->assertSessionHasErrors(['ref' => 'Davet bağlantısının kontenjanı doldu. Bilgilerin duruyor; formu yeniden gönderirsen kaydın normal şekilde alınır.'])
+            ->assertSessionHasInput('name', 'Fazla Kişi');
+        $this->assertSame(2, ReservationRequest::count());
+
+        // Panelde "Biten"e geçer; aynı tur için yeni link açılabilir.
+        $this->actingAs($ahmet);
+        $this->get(route('panel.links', ['durum' => 'dolan']))->assertOk()->assertSee('Kontenjan doldu')->assertSee('2 / 2 talep');
+
+        Livewire::test(Links::class)->call('renew', $tour->id)
+            ->assertSet('creating', true)->assertSet('tourId', (string) $tour->id)
+            ->set('quota', '5')->call('create')->assertHasNoErrors()
+            ->assertDispatched('toast', message: 'Link hazır. Kopyala ya da paylaş.');
+
+        $this->assertSame(2, ReferralLink::count());
+        $this->assertSame(5, ReferralLink::query()->latest('id')->first()->quota);
+    }
+
+    public function test_quota_is_rechecked_when_the_form_arrives(): void
+    {
+        Mail::fake();
+
+        $tour = $this->tour();
+        $link = ReferralLink::forStaff($this->guide(), $tour, 1);
+
+        // Form açıldıktan sonra kontenjanı başkası doldurdu: ikinci gönderim kabul edilmez.
+        $this->join($link)->assertRedirect(route('contact.thanks'));
+        $this->join($link, ['name' => 'Geç Kalan'])->assertRedirect(route('join', ['tur' => $tour->id]))->assertSessionHasErrors('ref');
+
+        $this->assertSame(1, ReservationRequest::count());
+    }
+
+    public function test_quick_quota_chips_follow_the_form_value_not_a_cards_quota(): void
+    {
+        $ahmet = $this->guide();
+        ReferralLink::forStaff($ahmet, $this->tour(), 5);
+        $other = $this->tour(['title' => 'Sümela', 'starts_at' => now()->addDays(9)->setTime(8, 0)]);
+        $this->actingAs($ahmet);
+
+        // Listede kontenjanı 5 olan bir link varken pencere önerilen 10'u seçili gösterir.
+        Livewire::test(Links::class)->call('openCreate', $other->id)
+            ->assertSeeHtml('class="p-chip is-active" wire:click="$set(\'quota\', \'10\')"')
+            ->assertDontSeeHtml('class="p-chip is-active" wire:click="$set(\'quota\', \'5\')"')
+            ->set('quota', '20')
+            ->assertSeeHtml('class="p-chip is-active" wire:click="$set(\'quota\', \'20\')"');
+    }
+
+    public function test_links_without_a_quota_stay_unlimited(): void
+    {
+        $link = ReferralLink::forStaff($this->guide(), $this->tour(), null);
+
+        $this->assertNull($link->quota);
+        $this->assertNull($link->remainingSlots());
+        $this->assertFalse($link->isFull());
+        $this->assertTrue($link->isActive());
+    }
+
+    public function test_owner_opens_the_requests_that_came_from_a_link(): void
+    {
+        Mail::fake();
+
+        $tour = $this->tour();
+        $ahmet = $this->guide(['name' => 'Ahmet Yıldız']);
+        $elif = $this->registrar(['name' => 'Elif Kaya']);
+        $link = ReferralLink::forStaff($ahmet, $tour);
+
+        $this->join($link)->assertRedirect(route('contact.thanks'));
+        $this->join($link, ['name' => 'Can Demir', 'phone' => '0533 444 55 66', 'companions' => []])->assertRedirect(route('contact.thanks'));
+
+        // Yönetici ikinci talebi başkasına verdi: sahibi adını görür, telefonunu görmez.
+        ReservationRequest::query()->where('name', 'Can Demir')->update(['assigned_to' => $elif->id]);
+
+        $this->actingAs($ahmet);
+        Livewire::test(Links::class)
+            ->assertDontSee('Linkten gelen talepler')
+            ->call('openRequests', $link->id)
+            ->assertSee('Linkten gelen talepler')
+            ->assertSee('Ayşe Yılmaz')->assertSee('0532 111 22 33')
+            ->assertSee('Can Demir')->assertDontSee('0533 444 55 66')
+            ->assertSee('Taleplere git')
+            ->call('closeRequests')
+            ->assertDontSee('Linkten gelen talepler');
+
+        // Başkasının linkinin taleplerini açamaz; süper yönetici açar ve telefonları görür.
+        $this->actingAs($elif);
+        $this->assertThrows(
+            fn () => Livewire::test(Links::class)->call('openRequests', $link->id),
+            \Illuminate\Database\Eloquent\ModelNotFoundException::class,
+        );
+
+        $this->actingAs($this->admin());
+        Livewire::test(Links::class)->call('openRequests', $link->id)->assertSee('0533 444 55 66');
     }
 }

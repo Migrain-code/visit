@@ -3,13 +3,14 @@
 @section('content')
     <div class="wrap narrow">
         <section class="thanks">
-            <div class="thanks-icon is-sun">@include('partials.icon', ['name' => 'clock', 'size' => 34, 'stroke' => 2.2])</div>
-            <h1>Bu bağlantının süresi doldu</h1>
+            <div class="thanks-icon is-sun">@include('partials.icon', ['name' => ($full ?? false) ? 'users' : 'clock', 'size' => 34, 'stroke' => 2.2])</div>
+            <h1>{{ ($full ?? false) ? 'Bu bağlantının kontenjanı doldu' : 'Bu bağlantının süresi doldu' }}</h1>
             <p>
+                {{ ($full ?? false) ? 'Bu davet bağlantısından alınabilecek kayıtlar tamamlandı.' : 'Davet bağlantısı artık geçerli değil.' }}
                 @if ($tour)
-                    Davet bağlantısı artık geçerli değil. <strong>{{ $tour->title }}</strong> için kaydını katılım formundan yine gönderebilirsin.
+                    <strong>{{ $tour->title }}</strong> için kaydını katılım formundan yine gönderebilirsin.
                 @else
-                    Davet bağlantısı artık geçerli değil. Kayda açık turlarımıza katılım formundan göz atabilirsin.
+                    Kayda açık turlarımıza katılım formundan göz atabilirsin.
                 @endif
             </p>
             <div class="thanks-actions">

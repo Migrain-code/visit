@@ -16,7 +16,9 @@ use Livewire\Attributes\Url;
  * tamamlanan yolcuları ve kazandığı link komisyonunu görür.
  *
  * Personel yalnız kendi linklerini görür; süper yönetici herkesinkini (kişiye göre süzer).
- * Linkin süresi ayarlardadır (ReferralLink::days()); personel başına tur başına tek geçerli link.
+ * Linkin süresi ayarlardadır (ReferralLink::days()); kontenjanı (en çok kaç talep) linki açan
+ * personel seçer. Personel başına tur başına tek geçerli link; kontenjan dolunca yenisi açılabilir.
+ * "Talep" kutusuna dokununca o linkten gelen talepler açılır.
  */
 class Links extends PanelPage
 {
@@ -26,7 +28,17 @@ class Links extends PanelPage
     #[Url(as: 'kisi', history: false)]
     public ?int $staffId = null;
 
+    /** Yeni link penceresi açık mı? */
+    public bool $creating = false;
+
     public string $tourId = '';
+
+    /** Bu linkten en çok kaç talep gelsin (ReferralLink::DEFAULT_QUOTA). */
+    public string $quota = '10';
+
+    /** Talepleri açık olan link (pencerede listelenir). */
+    #[Locked]
+    public ?int $requestsFor = null;
 
     /** Az önce oluşturulan (ya da zaten var olan) link: listede vurgulanır. */
     #[Locked]
@@ -43,11 +55,34 @@ class Links extends PanelPage
         }
     }
 
+    public function openCreate(?int $tourId = null): void
+    {
+        $this->resetErrorBag();
+        $this->tourId = $tourId ? (string) $tourId : '';
+        $this->quota = (string) ReferralLink::DEFAULT_QUOTA;
+        $this->creating = true;
+    }
+
+    public function closeCreate(): void
+    {
+        $this->creating = false;
+        $this->resetErrorBag();
+    }
+
     public function create(): void
     {
         $this->validate(
-            ['tourId' => ['required', 'integer']],
-            ['tourId.required' => 'Önce bir tur seç.'],
+            [
+                'tourId' => ['required', 'integer'],
+                'quota' => ['required', 'integer', 'min:1', 'max:'.ReferralLink::MAX_QUOTA],
+            ],
+            [
+                'tourId.required' => 'Önce bir tur seç.',
+                'quota.required' => 'Bu linkten en çok kaç talep gelsin?',
+                'quota.integer' => 'Kontenjanı sayı olarak yaz.',
+                'quota.min' => 'Kontenjan en az 1 olmalı.',
+                'quota.max' => 'Kontenjan en çok '.ReferralLink::MAX_QUOTA.' olabilir.',
+            ],
         );
 
         $tour = TourDeparture::query()->bookable()->find((int) $this->tourId);
@@ -58,21 +93,31 @@ class Links extends PanelPage
             return;
         }
 
-        $existing = ReferralLink::query()->where('user_id', $this->user()->getKey())->where('tour_departure_id', $tour->getKey())->unexpired()->exists();
-        $link = ReferralLink::forStaff($this->user(), $tour);
+        $existing = ReferralLink::currentFor($this->user(), $tour) !== null;
+        $link = ReferralLink::forStaff($this->user(), $tour, (int) $this->quota);
 
         $this->highlightId = $link->getKey();
         $this->tab = 'gecerli';
         $this->staffId = null;
         $this->tourId = '';
+        $this->creating = false;
         $this->toast($existing ? 'Bu tur için geçerli linkin zaten var.' : 'Link hazır. Kopyala ya da paylaş.', $existing ? 'info' : 'ok');
     }
 
-    /** Süresi dolan linkin turu hâlâ kayda açıksa aynı tur için yeni link. */
+    /** Biten linkin turu hâlâ kayda açıksa aynı tur için yeni link (pencere tur seçili açılır). */
     public function renew(int $tourId): void
     {
-        $this->tourId = (string) $tourId;
-        $this->create();
+        $this->openCreate($tourId);
+    }
+
+    public function openRequests(int $id): void
+    {
+        $this->requestsFor = (int) $this->scope()->findOrFail($id)->getKey();
+    }
+
+    public function closeRequests(): void
+    {
+        $this->requestsFor = null;
     }
 
     private function scope(): Builder
@@ -100,7 +145,8 @@ class Links extends PanelPage
             ->limit(300)
             ->get()
             ->each(function (ReferralLink $link) {
-                $link->setAttribute('is_active', $link->isActive());
+                $link->setAttribute('end_reason', $link->endReason());
+                $link->setAttribute('is_active', $link->end_reason === null);
                 $link->setAttribute('earned', round((int) $link->paid_passengers * (float) ($link->departure?->referral_commission ?? 0), 2));
             });
     }
@@ -122,13 +168,29 @@ class Links extends PanelPage
         ];
 
         $mine = $all->where('user_id', $user->getKey())->filter(fn (ReferralLink $l) => $l->is_active)->pluck('tour_departure_id')->all();
+        $tours = TourDeparture::query()->bookable()->ordered()->get(['id', 'title', 'starts_at', 'referral_commission']);
+        $openLink = $this->requestsFor ? $all->firstWhere('id', $this->requestsFor) : null;
 
         return $this->page('livewire.panel.links', [
             'shown' => $shown,
+            'tourOptions' => $tours->map(fn (TourDeparture $tour) => [
+                'value' => (string) $tour->id,
+                'label' => $tour->title,
+                'hint' => $tour->starts_at->translatedFormat('j M D')
+                    .((float) $tour->referral_commission > 0 ? ' · kişi başı '.money_label($tour->referral_commission) : ''),
+                'badge' => in_array($tour->id, $mine, true) ? 'Linkin var' : null,
+            ])->values()->all(),
+            'openLink' => $openLink,
+            'linkRequests' => $openLink
+                ? $openLink->requests()->latest('id')->limit(100)->get(['id', 'name', 'phone', 'people_count', 'status', 'assigned_to', 'created_at'])
+                : collect(),
+            'seesAllRequests' => $user->managesRequests(),
+            'opensRequests' => $user->managesRequests() || $user->assignedRequests()->exists(),
             'activeCount' => $active->count(),
             'expiredCount' => $expired->count(),
             'totals' => $totals,
-            'tours' => TourDeparture::query()->bookable()->ordered()->get(['id', 'title', 'starts_at', 'referral_commission']),
+            'tours' => $tours,
+            'maxQuota' => ReferralLink::MAX_QUOTA,
             'toursWithLink' => $mine,
             'days' => ReferralLink::days(),
             'isSuper' => $user->isSuperAdmin(),

@@ -134,7 +134,18 @@ Yetki yöneticisi süper yöneticiyi düzenleyemez; kimse kendini silemez. Testt
 - `referral_links` (`code` = adın ilk kelimesi + 8 rakam, `user_id`, `tour_departure_id`, `clicks`). Adres
   `/katil?tur=9&ref=ahmet12345678` (`ReferralLink::url`). Ekran `Panel\Links` (`/panel/linkler`, `panel.links`): HERKES
   (rehber dahil) kayda açık tur için link oluşturur; personel yalnız kendininkini, **süper yönetici herkesinkini** görür
-  (kişi süzgeci). Personel × tur başına tek geçerli link (`ReferralLink::forStaff`); süresi dolunca yenisi açılır.
+  (kişi süzgeci). Personel × tur başına tek geçerli link (`ReferralLink::forStaff`/`currentFor`); süresi ya da
+  kontenjanı dolunca yenisi açılır. "Yeni link" bir pencere (`openCreate`, `renew` turu seçili açar): tur seçimi
+  aranabilir `x-panel.combobox` (Alpine `panelCombo`, `panel.js`; Türkçe harf katlamalı arama, ok/Enter/Esc; dışa
+  `$wire.entangle`), kontenjan kutusu + 5/10/20/50 hızlı seçim. Sekmeler "Geçerli" / "Biten".
+- **Kontenjan:** `referral_links.quota` (personel girer, varsayılan `DEFAULT_QUOTA`=10, en çok `MAX_QUOTA`=500; boş =
+  sınırsız, eski linkler). Talep sayısı kontenjana ulaşınca link biter (`endReason()`: closed/expired/full/staff,
+  etiketi `END_LABELS`). Site: dolan link `referral-expired` görünümünde "kontenjanı doldu" der; gönderim
+  `ContactController::store`'da `lockForUpdate` ile yeniden sayılır (aynı anda gelenler aşamaz), dolmuşsa normal forma
+  döner (`StoreReservationRequest::linkEndedMessage`). Göç `2026_12_20_000001_add_quota_to_referral_links`.
+- **Linkten gelenler:** karttaki "talep" kutusu `openRequests` penceresini açar (son 100 talep, durum, Ara/WhatsApp).
+  Telefon yalnız talep yöneticisine ya da talep o kişiye atanmışsa görünür; başkasının linki açılamaz (`scope()`).
+  Kart döngüsünde Livewire özelliğiyle aynı adlı değişken kullanma (`$quota` gölgeleme hatası yaşandı → `$cap`).
 - **Süre:** tabloda yok; `created_at + setting('referral_link_days', 7)` ve tur kalkınca/kayda kapanınca ya da sahibi
   kapatılınca biter (`isActive`). Ayar Site ayarları → Operasyon'da, `'super' => true`: yalnız süper yönetici kaydeder
   (`Settings::superOnlyKeys`). Değişince bütün linklere uygulanır.
@@ -182,7 +193,7 @@ Yetki yöneticisi süper yöneticiyi düzenleyemez; kimse kendini silemez. Testt
 cd ~/Desktop/projelerim/visit
 php artisan serve --port=8010        # site: http://127.0.0.1:8010  panel: /panel (giriş /giris)
 npm run build                        # SCSS/JS değişince (public/build depoya dahil)
-php vendor/bin/phpunit               # 459 test, hepsi geçiyor
+php vendor/bin/phpunit               # 464 test, hepsi geçiyor
 ```
 
 - **Yerel yönetici:** `admin@example.com` / `password` (süper yönetici). Canlıda zayıf parolayla hesap
@@ -212,7 +223,7 @@ offcanvas) + SCSS (site) · panel kendi SCSS'i (`panel.scss`; Tailwind yok) · F
 | Filo + araç geçmişi | `app/Livewire/Panel/Fleet.php` |
 | Kasa / Komisyonlar / Kazancım | `app/Livewire/Panel/{Cash,Commissions,Earnings}.php` |
 | Canlı takip + SMS giriş | `app/Services/Tracking/`, `app/Services/Sms/`, `app/Http/Controllers/Tracking/`, `app/Http/Controllers/Panel/LocationController.php`, `app/Livewire/Panel/Tours/LiveMap.php`, `resources/views/tracking/`, `resources/js/track.js`, `resources/scss/_track.scss` |
-| Kayıt linkleri + link komisyonu | `app/Livewire/Panel/Links.php`, `app/Models/ReferralLink.php`, `app/Services/Referrals/ReferralCommission.php`, `resources/views/referral-expired.blade.php` |
+| Kayıt linkleri + link komisyonu | `app/Livewire/Panel/Links.php`, `resources/views/components/panel/combobox.blade.php`, `app/Models/ReferralLink.php`, `app/Services/Referrals/ReferralCommission.php`, `resources/views/referral-expired.blade.php` |
 | Personel + yetkiler | `app/Livewire/Panel/Staff/`, `app/Support/Panel/StaffRoles.php`, `app/Enums/Permission.php`, `app/Policies/` |
 | İletişim talepleri / iş başvuruları | `app/Livewire/Panel/{Requests,Applications}.php` |
 | Dağıtım algoritması (saf) / kaydeden | `app/Services/Allocation/{VehicleAllocator,DepartureAllocator}.php` |

@@ -1,32 +1,17 @@
 <div>
     <header class="p-top">
         <div class="p-top__text"><span class="p-top__sub">Paylaş, kaydı sen getir</span><h1 class="p-top__title">{{ $isSuper ? 'Kayıt linkleri' : 'Linklerim' }}</h1></div>
+        @if ($tours->isNotEmpty())
+            <div class="p-top__actions">
+                <button type="button" class="p-btn p-btn--sun p-btn--md" wire:click="openCreate"><x-panel.icon name="plus" :size="18" />Yeni link</button>
+            </div>
+        @endif
     </header>
 
     <section class="p-section" style="padding-top:6px;max-width:760px">
-        <form class="p-card" wire:submit="create">
-            <div class="p-card__head">
-                <div style="display:flex;flex-direction:column;gap:4px;min-width:0">
-                    <h2 class="p-card__title">Yeni link</h2>
-                    <p class="p-card__sub" style="margin:0">Tur seç, linki paylaş. Linkten gelen talep sana düşer; grubun ödemesi tamamlanınca turun link komisyonu sana yazılır. Linkler {{ $days }} gün geçerli.</p>
-                </div>
-                <span class="p-num p-num--sm p-num--soft"><x-panel.icon name="link" :size="18" /></span>
-            </div>
-            @if ($tours->isEmpty())
-                <p class="p-muted p-small" style="margin:0">Şu an kayda açık tur yok. Yeni tur açılınca buradan link oluşturabilirsin.</p>
-            @else
-                <label class="p-field"><span>Tur</span>
-                    <select class="p-input @error('tourId') is-invalid @enderror" wire:model="tourId">
-                        <option value="">Tur seç</option>
-                        @foreach ($tours as $tour)
-                            <option value="{{ $tour->id }}">{{ $tour->title }} · {{ $tour->starts_at->translatedFormat('j M') }}{{ (float) $tour->referral_commission > 0 ? ' · kişi başı '.money_label($tour->referral_commission) : '' }}{{ in_array($tour->id, $toursWithLink, true) ? ' · linkin var' : '' }}</option>
-                        @endforeach
-                    </select>
-                    @error('tourId')<span class="p-error">{{ $message }}</span>@enderror
-                </label>
-                <button type="submit" class="p-btn p-btn--sun p-btn--block" wire:loading.attr="disabled" wire:target="create"><x-panel.icon name="link" :size="18" />Link oluştur</button>
-            @endif
-        </form>
+        @if ($tours->isEmpty())
+            <div class="p-note"><x-panel.icon name="info" :size="18" /><span>Şu an kayda açık tur yok. Yeni tur açılınca buradan link oluşturabilirsin.</span></div>
+        @endif
 
         <div class="p-card p-card--navy">
             <div style="display:flex;flex-direction:column;gap:6px;min-width:0">
@@ -56,7 +41,7 @@
 
         <div class="p-seg" role="tablist" aria-label="Link durumu">
             <button type="button" role="tab" aria-selected="{{ $tab === 'gecerli' ? 'true' : 'false' }}" @class(['is-on' => $tab === 'gecerli']) wire:click="$set('tab', 'gecerli')">Geçerli ({{ $activeCount }})</button>
-            <button type="button" role="tab" aria-selected="{{ $tab === 'dolan' ? 'true' : 'false' }}" @class(['is-on' => $tab === 'dolan']) wire:click="$set('tab', 'dolan')">Süresi dolan ({{ $expiredCount }})</button>
+            <button type="button" role="tab" aria-selected="{{ $tab === 'dolan' ? 'true' : 'false' }}" @class(['is-on' => $tab === 'dolan']) wire:click="$set('tab', 'dolan')">Biten ({{ $expiredCount }})</button>
         </div>
 
         @forelse ($shown as $link)
@@ -65,6 +50,8 @@
                 $rate = (float) ($tour?->referral_commission ?? 0);
                 $share = 'Birlikte gidelim! '.$tour?->title.' için kayıt: '.$link->url;
                 $isMine = (int) $link->user_id === (int) auth()->id();
+                $cap = $link->quota;
+                $used = (int) $link->requests_count;
             @endphp
             <article @class(['p-card', 'p-card--focus' => $link->id === $highlightId]) wire:key="link-{{ $link->id }}">
                 <div class="p-card__head">
@@ -72,7 +59,7 @@
                         <span class="p-card__title">{{ $tour?->title ?? 'Silinmiş tur' }}</span>
                         <span class="p-card__sub">{{ $tour?->starts_at?->translatedFormat('j M D') }}@if ($isSuper) · {{ $isMine ? 'Sen' : $link->user?->name }}@endif</span>
                     </div>
-                    <span @class(['p-tag', 'p-tag--ok' => $link->is_active])>{{ $link->is_active ? $link->remaining_label : 'Süresi doldu' }}</span>
+                    <span @class(['p-tag', 'p-tag--ok' => $link->is_active, 'p-tag--warn' => $link->end_reason === 'full'])>{{ $link->is_active ? $link->remaining_label : $link->end_label }}</span>
                 </div>
 
                 <div class="p-linkbox">
@@ -82,9 +69,22 @@
                     @endif
                 </div>
 
+                @if ($cap)
+                    <div style="display:flex;flex-direction:column;gap:6px">
+                        <div class="p-row-between p-small"><span class="p-muted">Kontenjan</span><strong>{{ min($used, $cap) }} / {{ $cap }} talep{{ $link->is_active ? ' · '.max(0, $cap - $used).' yer kaldı' : '' }}</strong></div>
+                        <div @class(['p-quota', 'is-full' => $used >= $cap]) role="progressbar" aria-valuemin="0" aria-valuemax="{{ $cap }}" aria-valuenow="{{ min($used, $cap) }}" aria-label="Kontenjan"><i style="width:{{ min(100, round($used / $cap * 100)) }}%"></i></div>
+                    </div>
+                @endif
+
                 <div class="p-linkstats">
                     <div><strong>{{ $link->clicks }}</strong><span>açılma</span></div>
-                    <div><strong>{{ $link->requests_count }}</strong><span>talep · {{ (int) $link->request_people }} kişi</span></div>
+                    @if ($used > 0)
+                        <button type="button" wire:click="openRequests({{ $link->id }})" aria-label="{{ $tour?->title }} linkinden gelen {{ $used }} talebi gör">
+                            <strong>{{ $used }}<x-panel.icon name="chev" :size="16" /></strong><span>talep · {{ (int) $link->request_people }} kişi</span>
+                        </button>
+                    @else
+                        <div><strong>0</strong><span>talep</span></div>
+                    @endif
                     <div><strong>{{ (int) $link->passenger_total }}</strong><span>kayıtlı yolcu</span></div>
                     <div><strong>{{ (int) $link->paid_passengers }}</strong><span>ödemesi tamam</span></div>
                 </div>
@@ -105,13 +105,98 @@
             <div class="p-empty">
                 <x-panel.icon name="link" :size="28" />
                 @if ($tab === 'dolan')
-                    <strong>Süresi dolan link yok</strong><p>Süresi biten ya da turu kalkan linkler burada durur; istatistikleri kaybolmaz.</p>
+                    <strong>Biten link yok</strong><p>Süresi ya da kontenjanı dolan, turu kalkan linkler burada durur; istatistikleri kaybolmaz.</p>
                 @else
-                    <strong>Geçerli link yok</strong><p>Yukarıdan bir tur seçip link oluştur; WhatsApp ya da Instagram'da paylaş.</p>
+                    <strong>Geçerli link yok</strong><p>"Yeni link"e dokun, tur seç; WhatsApp ya da Instagram'da paylaş.</p>
                 @endif
             </div>
         @endforelse
 
         <div class="p-note"><x-panel.icon name="info" :size="18" /><span>Linkten gelen talep "Talepler"de sana atanmış görünür ve bildirim gelir. Talep gruba dönüşünce grup senin getirdiğin kayıt olur. Komisyon, grubun ödemesi tamamlanınca kendiliğinden yazılır; Kazancım'da görünür.</span></div>
     </section>
+
+    {{-- Yeni link --}}
+    @if ($creating)
+        <div class="p-sheet" role="dialog" aria-modal="true" aria-labelledby="link-title" x-data x-on:keydown.escape.window="$wire.closeCreate()">
+            <div class="p-sheet__backdrop" wire:click="closeCreate"></div>
+            <form class="p-sheet__panel" wire:submit="create">
+                <div class="p-sheet__grip"></div>
+                <div class="p-sheet__head">
+                    <div><h2 class="p-sheet__title" id="link-title">Yeni link</h2><p class="p-sheet__sub">Linkten gelen talep sana düşer; grubun ödemesi tamamlanınca turun link komisyonu sana yazılır. Linkler {{ $days }} gün geçerli.</p></div>
+                    <button type="button" class="p-iconbtn p-iconbtn--sm" wire:click="closeCreate" aria-label="Kapat"><x-panel.icon name="x" :size="16" /></button>
+                </div>
+
+                <div class="p-field"><span id="link-tour-label">Tur</span>
+                    <x-panel.combobox model="tourId" :options="$tourOptions" placeholder="Tur seç" search="Tur ara…" empty="Bu adla kayda açık tur yok" :invalid="$errors->has('tourId')" labelledby="link-tour-label" />
+                    @error('tourId')<span class="p-error">{{ $message }}</span>@enderror
+                </div>
+
+                <label class="p-field"><span>Talep kontenjanı</span>
+                    <span class="p-input-suffix"><input class="p-input @error('quota') is-invalid @enderror" type="number" inputmode="numeric" min="1" max="{{ $maxQuota }}" step="1" wire:model="quota"><span>talep</span></span>
+                    <span class="p-help">Bu linkten en çok kaç talep gelsin? Dolunca link kendiliğinden kapanır; istersen aynı tur için yenisini açarsın.</span>
+                    @error('quota')<span class="p-error">{{ $message }}</span>@enderror
+                </label>
+                <div class="p-quickpick" role="group" aria-label="Hızlı kontenjan">
+                    @foreach ([5, 10, 20, 50] as $pick)
+                        <button type="button" @class(['p-chip', 'is-active' => (string) $quota === (string) $pick]) wire:click="$set('quota', '{{ $pick }}')">{{ $pick }}</button>
+                    @endforeach
+                </div>
+
+                <div class="p-sheet__actions">
+                    <button type="button" class="p-btn p-btn--ghost" wire:click="closeCreate">Vazgeç</button>
+                    <button type="submit" class="p-btn p-btn--sun" wire:loading.attr="disabled" wire:target="create"><x-panel.icon name="link" :size="18" />Link oluştur</button>
+                </div>
+            </form>
+        </div>
+    @endif
+
+    {{-- Linkten gelen talepler --}}
+    @if ($openLink)
+        <div class="p-sheet" role="dialog" aria-modal="true" aria-labelledby="req-title" x-data x-on:keydown.escape.window="$wire.closeRequests()">
+            <div class="p-sheet__backdrop" wire:click="closeRequests"></div>
+            <div class="p-sheet__panel">
+                <div class="p-sheet__grip"></div>
+                <div class="p-sheet__head">
+                    <div><h2 class="p-sheet__title" id="req-title">Linkten gelen talepler</h2><p class="p-sheet__sub">{{ $openLink->departure?->title }} · {{ $linkRequests->count() }} talep · {{ (int) $openLink->request_people }} kişi{{ $openLink->quota ? ' · kontenjan '.$openLink->quota : '' }}</p></div>
+                    <button type="button" class="p-iconbtn p-iconbtn--sm" wire:click="closeRequests" aria-label="Kapat"><x-panel.icon name="x" :size="16" /></button>
+                </div>
+
+                <div class="p-reqlist">
+                    @foreach ($linkRequests as $r)
+                        @php
+                            $state = match ($r->status) {
+                                \App\Models\ReservationRequest::STATUS_NEW => ['Yeni', 'p-tag--info'],
+                                \App\Models\ReservationRequest::STATUS_CONTACTED => ['Arandı', 'p-tag--warn'],
+                                \App\Models\ReservationRequest::STATUS_RESERVED => ['Kayıt oldu', 'p-tag--ok'],
+                                default => ['Olumsuz', 'p-tag--danger'],
+                            };
+                            // Telefon yalnız talebi yönetene ya da talep kendisine atanmışsa görünür.
+                            $showContact = $seesAllRequests || (int) $r->assigned_to === (int) auth()->id();
+                            $phone = $showContact ? phone_digits($r->phone) : '';
+                            $wa = $phone !== '' ? 'https://wa.me/'.ltrim($phone, '+').'?text='.rawurlencode('Merhaba '.\Illuminate\Support\Str::of($r->name)->before(' ').', '.site_name().'\'dan yazıyorum, '.$openLink->departure?->title.' turu için.') : null;
+                        @endphp
+                        <div class="p-reqrow" wire:key="lr-{{ $r->id }}">
+                            <div class="p-reqrow__top">
+                                <div class="p-reqrow__name"><strong>{{ $r->name }}</strong><span>{{ (int) $r->people_count }} kişi · {{ $r->created_at->diffForHumans() }}@if ($showContact && $r->phone) · {{ $r->phone }}@endif</span></div>
+                                <span class="p-tag {{ $state[1] }}">{{ $state[0] }}</span>
+                            </div>
+                            @if ($phone !== '' && in_array($r->status, ['new', 'contacted'], true))
+                                <div class="p-reqrow__actions">
+                                    <a class="p-btn p-btn--sm p-btn--ghost" href="tel:{{ $phone }}"><x-panel.icon name="phone" :size="16" />Ara</a>
+                                    <a class="p-btn p-btn--sm p-btn--ghost" href="{{ $wa }}" target="_blank" rel="noopener"><x-panel.icon name="whatsapp" :size="16" />WhatsApp</a>
+                                </div>
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
+
+                <div class="p-sheet__actions">
+                    <button type="button" class="p-btn p-btn--ghost" wire:click="closeRequests">Kapat</button>
+                    @if ($opensRequests)
+                        <a class="p-btn" href="{{ route('panel.requests') }}"><x-panel.icon name="msg" :size="18" />Taleplere git</a>
+                    @endif
+                </div>
+            </div>
+        </div>
+    @endif
 </div>

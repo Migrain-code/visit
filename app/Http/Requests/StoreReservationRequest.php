@@ -25,6 +25,9 @@ class StoreReservationRequest extends FormRequest
     /** Formun taşıdığı kayıt linki (false = henüz aranmadı). */
     private ReferralLink|false|null $referralLink = false;
 
+    /** Formdaki koda karşılık gelen link (geçerli olmasa da): hata mesajı nedene göre seçilir. */
+    private ?ReferralLink $foundLink = null;
+
     /**
      * Katılım formu kişi sayısını ayrıca sormaz: başvuran + adı yazılan arkadaşlar.
      * Boş bırakılan arkadaş kartları yok sayılır.
@@ -101,19 +104,27 @@ class StoreReservationRequest extends FormRequest
         }
 
         if ($this->referralLink === false) {
-            $link = ReferralLink::query()->with(['departure', 'user'])->where('code', (string) $this->input('ref'))->first();
-            $this->referralLink = $link && $link->isActive() ? $link : null;
+            $this->foundLink = ReferralLink::query()->with(['departure', 'user'])->where('code', (string) $this->input('ref'))->first();
+            $this->referralLink = $this->foundLink?->isActive() ? $this->foundLink : null;
         }
 
         return $this->referralLink;
     }
 
+    /** Geçersiz davet linkiyle gönderilen formda gösterilen açıklama. */
+    public static function linkEndedMessage(?string $reason): string
+    {
+        $what = $reason === 'full' ? 'Davet bağlantısının kontenjanı doldu.' : 'Davet bağlantısının süresi doldu.';
+
+        return $what.' Bilgilerin duruyor; formu yeniden gönderirsen kaydın normal şekilde alınır.';
+    }
+
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator) {
-            // Süresi dolan link: bilgiler kaybolmadan normal katılım formuna dönülür.
+            // Süresi ya da kontenjanı dolan link: bilgiler kaybolmadan normal katılım formuna dönülür.
             if ($this->filled('ref') && ! $this->referralLink()) {
-                $validator->errors()->add('ref', 'Davet bağlantısının süresi doldu. Bilgilerin duruyor; formu yeniden gönderirsen kaydın normal şekilde alınır.');
+                $validator->errors()->add('ref', self::linkEndedMessage($this->foundLink?->endReason()));
                 $this->redirect = route('join', array_filter(['tur' => $this->integer('tour_departure_id') ?: null]));
 
                 return;

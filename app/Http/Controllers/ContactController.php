@@ -12,6 +12,7 @@ use App\Support\Notifications\Notify;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\View\View;
@@ -41,8 +42,8 @@ class ContactController extends Controller
      * Katılım formu (tur sayfasındaki "Katılmak istiyorum"). Tur seçilmediyse liste gösterilir.
      *
      * `?ref=` personelin kayıt linkidir: turu linkin turu belirler, form linki taşır ve talep
-     * linkin sahibine atanır. Süresi dolan (ya da bilinmeyen) linkte form açılmaz; ziyaretçi
-     * oradan normal katılım formuna geçebilir.
+     * linkin sahibine atanır. Süresi ya da kontenjanı dolan (ya da bilinmeyen) linkte form
+     * açılmaz; ziyaretçi oradan normal katılım formuna geçebilir.
      */
     public function join(Request $request): View|Response
     {
@@ -54,7 +55,7 @@ class ContactController extends Controller
             $tour = $link ? $tours->firstWhere('id', $link->tour_departure_id) : null;
 
             if (! $link || ! $tour || ! $link->isActive()) {
-                return $this->expired($link?->departure ?? $tours->firstWhere('id', (int) $request->query('tur')));
+                return $this->expired($link?->departure ?? $tours->firstWhere('id', (int) $request->query('tur')), $link?->endReason());
             }
 
             $this->countClick($request, $link);
@@ -77,15 +78,17 @@ class ContactController extends Controller
         ]);
     }
 
-    /** Süresi dolan ya da bulunamayan kayıt linki: kısa açıklama + normal katılım formu. */
-    protected function expired(?TourDeparture $tour): Response
+    /** Süresi ya da kontenjanı dolan, bulunamayan kayıt linki: kısa açıklama + normal katılım formu. */
+    protected function expired(?TourDeparture $tour, ?string $reason = null): Response
     {
         $bookable = $tour && TourDeparture::query()->bookable()->whereKey($tour->getKey())->exists();
+        $full = $reason === 'full';
 
         return response()->view('referral-expired', [
             'tour' => $bookable ? $tour : null,
-            'metaTitle' => 'Bağlantının süresi doldu',
-            'metaDescription' => 'Bu kayıt bağlantısının süresi doldu. Katılım formundan kaydını yine de gönderebilirsin.',
+            'full' => $full,
+            'metaTitle' => $full ? 'Bağlantının kontenjanı doldu' : 'Bağlantının süresi doldu',
+            'metaDescription' => ($full ? 'Bu kayıt bağlantısının kontenjanı doldu.' : 'Bu kayıt bağlantısının süresi doldu.').' Katılım formundan kaydını yine de gönderebilirsin.',
             'canonical' => route('join'),
             'robots' => 'noindex, follow',
         ]);
@@ -119,14 +122,33 @@ class ContactController extends Controller
             ] + $data;
         }
 
-        $reservation = ReservationRequest::query()->create($data + [
+        $data += [
             'kvkk_accepted' => true,
             'status' => ReservationRequest::STATUS_NEW,
             'source' => $isJoin ? 'join' : 'contact',
             'page_url' => $this->safePageUrl($request->input('page_url')) ?? $this->safePageUrl($request->headers->get('referer')),
             'ip' => $request->ip(),
             'user_agent' => substr((string) $request->userAgent(), 0, 500),
-        ]);
+        ];
+
+        // Kontenjanlı linkte aynı anda gelen iki form kontenjanı aşmasın: satır kilitlenip yeniden sayılır.
+        $reservation = $link
+            ? DB::transaction(function () use ($link, $data) {
+                $locked = ReferralLink::query()->lockForUpdate()->find($link->getKey());
+
+                if (! $locked || $locked->isFull()) {
+                    return null;
+                }
+
+                return ReservationRequest::query()->create($data);
+            })
+            : ReservationRequest::query()->create($data);
+
+        if (! $reservation) {
+            return redirect()->route('join', ['tur' => $link->tour_departure_id])
+                ->withInput($request->except(['ref', 'kvkk', Recaptcha::FIELD]))
+                ->withErrors(['ref' => StoreReservationRequest::linkEndedMessage('full')]);
+        }
 
         $this->notify($reservation);
         Notify::reservationRequested($reservation);

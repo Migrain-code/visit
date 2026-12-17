@@ -20,6 +20,9 @@ use Illuminate\Support\Str;
  * Süre tabloda tutulmaz: oluşturulduğu andan itibaren ayarlardaki `referral_link_days`
  * gün geçerlidir (süper yönetici değiştirince bütün linklere uygulanır) ve tur kalkınca ya
  * da kayda kapanınca biter. Personel başına tur başına aynı anda tek geçerli link olur.
+ *
+ * Kontenjan (`quota`): personel linki açarken "en çok kaç talep gelsin" der; o kadar talep
+ * gelince link kapanır (boş = sınırsız, eski linkler). Sayılan şey talep, kişi değil.
  */
 class ReferralLink extends Model
 {
@@ -28,11 +31,24 @@ class ReferralLink extends Model
 
     public const MAX_DAYS = 365;
 
-    protected $fillable = ['code', 'user_id', 'tour_departure_id'];
+    /** Yeni linkte önerilen ve en çok verilebilen talep kontenjanı. */
+    public const DEFAULT_QUOTA = 10;
+
+    public const MAX_QUOTA = 500;
+
+    /** Linkin bitme nedenleri (endReason) ve kartta/sitede görünen adları. */
+    public const END_LABELS = [
+        'closed' => 'Tur kayda kapandı',
+        'expired' => 'Süresi doldu',
+        'full' => 'Kontenjan doldu',
+        'staff' => 'Hesap kapalı',
+    ];
+
+    protected $fillable = ['code', 'user_id', 'tour_departure_id', 'quota'];
 
     protected function casts(): array
     {
-        return ['clicks' => 'integer'];
+        return ['clicks' => 'integer', 'quota' => 'integer'];
     }
 
     public function user(): BelongsTo
@@ -72,17 +88,46 @@ class ReferralLink extends Model
         return $start && $start->lt($end) ? $start->copy() : $end;
     }
 
-    /** Link hâlâ kayıt toplayabilir mi? Süre, tur (kayda açık mı) ve personel (hesabı açık mı). */
+    /** Link hâlâ kayıt toplayabilir mi? Süre, tur (kayda açık mı), kontenjan ve personel (hesabı açık mı). */
     public function isActive(): bool
+    {
+        return $this->endReason() === null;
+    }
+
+    /** Link neden bitti? closed | expired | full | staff; hâlâ geçerliyse null. */
+    public function endReason(): ?string
     {
         $tour = $this->departure;
 
-        return $tour !== null
-            && $this->expires_at->isFuture()
-            && $tour->is_public
-            && $tour->status === DepartureStatus::Open
-            && $tour->starts_at?->isFuture()
-            && (bool) $this->user?->is_active;
+        return match (true) {
+            $tour === null || ! $tour->is_public || $tour->status !== DepartureStatus::Open || ! $tour->starts_at?->isFuture() => 'closed',
+            ! $this->expires_at->isFuture() => 'expired',
+            $this->isFull() => 'full',
+            ! $this->user?->is_active => 'staff',
+            default => null,
+        };
+    }
+
+    public function getEndLabelAttribute(): string
+    {
+        return self::END_LABELS[$this->endReason()] ?? 'Geçerli';
+    }
+
+    /** Bu linkten gelen talep sayısı (listede withCount ile hazır gelir). */
+    public function requestTotal(): int
+    {
+        return (int) ($this->getAttribute('requests_count') ?? $this->requests()->count());
+    }
+
+    public function isFull(): bool
+    {
+        return $this->quota !== null && $this->requestTotal() >= $this->quota;
+    }
+
+    /** Kontenjandan kalan talep hakkı; sınırsızsa null. */
+    public function remainingSlots(): ?int
+    {
+        return $this->quota === null ? null : max(0, $this->quota - $this->requestTotal());
     }
 
     /** "3 gün kaldı", "5 saat kaldı" */
@@ -114,8 +159,8 @@ class ReferralLink extends Model
         return $query->where('created_at', '>', now()->subDays(self::days()));
     }
 
-    /** Personelin bu tur için hâlâ geçerli linki; yoksa yenisi. */
-    public static function forStaff(User $user, TourDeparture $departure): self
+    /** Personelin bu tur için hâlâ geçerli (süresi ve kontenjanı dolmamış) linki. */
+    public static function currentFor(User $user, TourDeparture $departure): ?self
     {
         $existing = static::query()
             ->where('user_id', $user->getKey())
@@ -124,14 +169,17 @@ class ReferralLink extends Model
             ->latest('id')
             ->first();
 
-        if ($existing) {
-            return $existing;
-        }
+        return $existing && ! $existing->isFull() ? $existing : null;
+    }
 
-        return static::query()->create([
+    /** Personelin bu tur için geçerli linki; yoksa (ya da kontenjanı dolduysa) verilen kontenjanla yenisi. */
+    public static function forStaff(User $user, TourDeparture $departure, ?int $quota = self::DEFAULT_QUOTA): self
+    {
+        return static::currentFor($user, $departure) ?? static::query()->create([
             'code' => static::generateCode($user),
             'user_id' => $user->getKey(),
             'tour_departure_id' => $departure->getKey(),
+            'quota' => $quota,
         ]);
     }
 

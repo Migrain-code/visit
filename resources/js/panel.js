@@ -122,6 +122,86 @@ window.addEventListener('appinstalled', () => {
 document.addEventListener('alpine:init', () => {
     const Alpine = window.Alpine;
 
+    // Aranabilir seçim kutusu (x-panel.combobox). Türkçe karakterler aramada eşit sayılır:
+    // "sumela" → "Sümela", "istanbul" → "İstanbul", "ayder" → "AYDER".
+    const fold = (text) => String(text ?? '')
+        .toLocaleLowerCase('tr')
+        .replace(/ı/g, 'i')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .trim();
+
+    Alpine.data('panelCombo', (options, value) => ({
+        options,
+        value,
+        open: false,
+        query: '',
+        active: 0,
+
+        init() {
+            this.$watch('query', () => { this.active = 0; });
+        },
+
+        get selected() {
+            return this.options.find((option) => this.isSelected(option)) || null;
+        },
+
+        get results() {
+            const words = fold(this.query).split(/\s+/).filter(Boolean);
+            if (words.length === 0) return this.options;
+
+            return this.options.filter((option) => {
+                const haystack = fold(`${option.label} ${option.hint || ''} ${option.badge || ''}`);
+                return words.every((word) => haystack.includes(word));
+            });
+        },
+
+        isSelected(option) {
+            return this.value !== null && this.value !== undefined && String(option.value) === String(this.value);
+        },
+
+        toggle() {
+            this.open ? this.close() : this.show();
+        },
+
+        show() {
+            this.query = '';
+            this.open = true;
+            this.active = Math.max(0, this.results.findIndex((option) => this.isSelected(option)));
+            this.$nextTick(() => {
+                this.$refs.search?.focus({ preventScroll: true });
+                this.scrollToActive();
+            });
+        },
+
+        close(focusButton = false) {
+            if (!this.open) return;
+            this.open = false;
+            if (focusButton) this.$refs.button?.focus();
+        },
+
+        move(step) {
+            const count = this.results.length;
+            if (count === 0) return;
+            this.active = (this.active + step + count) % count;
+            this.$nextTick(() => this.scrollToActive());
+        },
+
+        scrollToActive() {
+            this.$refs.list?.querySelector('.is-active')?.scrollIntoView({ block: 'nearest' });
+        },
+
+        pick(option) {
+            this.value = String(option.value);
+            this.close(true);
+        },
+
+        pickActive() {
+            const option = this.results[this.active];
+            if (option) this.pick(option);
+        },
+    }));
+
     // "Bildirimleri aç" anahtarı (Hesabım, Ana sayfa kartı)
     Alpine.data('pushToggle', () => ({
         support: 'checking',
