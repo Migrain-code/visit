@@ -5,6 +5,10 @@
     </header>
 
     <section class="p-section" style="padding-top:4px;max-width:900px">
+        @if ($pendingMigrations > 0)
+            <div class="p-note p-note--warn"><x-panel.icon name="alert" :size="18" /><span><b>Veritabanı güncel değil ({{ $pendingMigrations }} değişiklik bekliyor).</b> Aşağıdan "Veritabanını güncelle"yi çalıştır; bitince panelin geri kalanı açılır.</span></div>
+        @endif
+
         @unless ($tableReady)
             <div class="p-note p-note--warn"><x-panel.icon name="alert" :size="18" /><span><b>Önce "Veritabanını güncelle"yi çalıştır.</b> Yeni kodun tabloları henüz yok; komut geçmişi ve arka plan komutları bundan sonra çalışır.</span></div>
         @endunless

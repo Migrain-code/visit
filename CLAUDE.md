@@ -182,7 +182,7 @@ Yetki yöneticisi süper yöneticiyi düzenleyemez; kimse kendini silemez. Testt
 cd ~/Desktop/projelerim/visit
 php artisan serve --port=8010        # site: http://127.0.0.1:8010  panel: /panel (giriş /giris)
 npm run build                        # SCSS/JS değişince (public/build depoya dahil)
-php vendor/bin/phpunit               # 450 test, hepsi geçiyor (canlı takip eklendikten sonra)
+php vendor/bin/phpunit               # 455 test, hepsi geçiyor
 ```
 
 - **Yerel yönetici:** `admin@example.com` / `password` (süper yönetici). Canlıda zayıf parolayla hesap
@@ -249,6 +249,12 @@ offcanvas) + SCSS (site) · panel kendi SCSS'i (`panel.scss`; Tailwind yok) · F
 - "Önbellekleri oluştur" (`optimize`) taze uygulama başlatır; `CommandRunner::preserveApplicationState` panel
   isteğinin container'ını geri verir. `.env` değişince panelden "Tüm önbellekleri temizle" → "Önbellekleri oluştur".
 - "Update from Remote → could not contact the remote repository" çoğu zaman sunucuda elle değiştirilmiş dosyadır.
+- **Kod çekilip göç henüz çalışmadıysa** panel 500 vermez: `App\Support\Console\DatabaseState::pending()` (bekleyen
+  göç) iken `EnsurePanelAccess` `settings.manage`'i `/panel/sistem`'e yönlendirir (uyarı + "Veritabanını güncelle"),
+  diğerlerine 503 (`errors/503.blade.php`, düzensiz/DB'siz bağımsız sayfa); düzen menüyü/sayaçları sorgulamaz.
+  Test `tests/Feature/Panel/PendingMigrationsTest.php`. Yeni göçler mümkünse tekrar çalışmaya dayanıklı yazılır.
+- `composer.json` değişince canlıya `vendor/` gider (`composer install --no-dev -o --no-scripts` temiz kopyada);
+  geçişte `bootstrap/cache/{packages,services}.php` silinir (kendiliğinden yeniden oluşur).
 - MySQL için `DB_HOST=localhost`. cPanel `AddHandler application/x-httpd-alt-php82` satırı eklenmemeli.
 - İş başvurusu özgeçmişleri **özel diske** (`storage/app/private/job-applications`) yazılır; indirme
   `admin.job-application.cv` rotası (yetki denetimli).

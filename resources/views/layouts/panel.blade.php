@@ -1,9 +1,11 @@
 @php
     /** @var \App\Models\User|null $panelUser */
     $panelUser = auth()->user();
-    $tabs = $panelUser ? \App\Support\Panel\Navigation::tabs($panelUser) : [];
-    $sidebar = $panelUser ? \App\Support\Panel\Navigation::sidebar($panelUser) : [];
-    $unread = $panelUser ? $panelUser->unreadNotifications()->count() : 0;
+    // Veritabanı güncellenmeyi beklerken menü ve sayaçlar yeni tabloları sorgulamaz (Sistem komutları açılabilsin).
+    $menuReady = $panelUser && ! \App\Support\Console\DatabaseState::pending();
+    $tabs = $menuReady ? \App\Support\Panel\Navigation::tabs($panelUser) : [];
+    $sidebar = $menuReady ? \App\Support\Panel\Navigation::sidebar($panelUser) : [];
+    $unread = $menuReady ? $panelUser->unreadNotifications()->count() : 0;
     $flashToast = session('toast');
 @endphp
 <!DOCTYPE html>
@@ -41,7 +43,7 @@
                 <span><strong>RTEÜ <em>GEZİYOR</em></strong><small>Panel</small></span>
             </a>
 
-            @if ($panelUser->registersGroups())
+            @if ($menuReady && $panelUser->registersGroups())
                 <a class="p-btn p-btn--sun p-side__cta" href="{{ route('panel.groups.create') }}"><x-panel.icon name="plus" :size="18" />Yolcu ekle</a>
             @endif
 

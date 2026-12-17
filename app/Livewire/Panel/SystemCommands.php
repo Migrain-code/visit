@@ -5,6 +5,7 @@ namespace App\Livewire\Panel;
 use App\Models\CommandRun;
 use App\Services\Admin\CommandRunner;
 use App\Support\Console\CommandCatalog;
+use App\Support\Console\DatabaseState;
 use App\Support\Console\SystemStatus;
 use Illuminate\Support\Str;
 use Throwable;
@@ -69,6 +70,7 @@ class SystemCommands extends PanelPage
         }
 
         $this->openRun = $run->exists ? (int) $run->getKey() : null;
+        DatabaseState::forget();
 
         match ($run->status) {
             CommandRun::QUEUED => $this->toast($definition['label'].' sıraya alındı. '
@@ -97,6 +99,7 @@ class SystemCommands extends PanelPage
 
         return $this->page('livewire.panel.system-commands', [
             'tableReady' => $tableReady,
+            'pendingMigrations' => DatabaseState::pendingCount(),
             'groups' => CommandCatalog::grouped(),
             'groupLabels' => CommandCatalog::GROUPS,
             'runs' => $runs,
