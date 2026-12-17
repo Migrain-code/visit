@@ -10,7 +10,7 @@ class Passenger extends Model
 {
     protected $fillable = [
         'tour_group_id', 'first_name', 'last_name', 'is_foreign', 'tc_no', 'passport_no',
-        'phone', 'pickup_point', 'age', 'gender', 'notes', 'sort_order',
+        'phone', 'pickup_point', 'age', 'gender', 'notes', 'sort_order', 'boarded_at', 'boarded_by',
     ];
 
     protected $attributes = [
@@ -23,6 +23,7 @@ class Passenger extends Model
             'is_foreign' => 'boolean',
             'age' => 'integer',
             'gender' => Gender::class,
+            'boarded_at' => 'datetime',
         ];
     }
 
@@ -49,6 +50,17 @@ class Passenger extends Model
     public function group(): BelongsTo
     {
         return $this->belongsTo(TourGroup::class, 'tour_group_id');
+    }
+
+    public function boardedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'boarded_by');
+    }
+
+    /** Yoklama: rehber yolcuyu "bindi" işaretledi mi? */
+    public function getIsBoardedAttribute(): bool
+    {
+        return $this->boarded_at !== null;
     }
 
     public function getFullNameAttribute(): string

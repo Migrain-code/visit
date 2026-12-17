@@ -52,13 +52,14 @@ class PublicPagesTest extends TestCase
         $response->assertSee('RTEÜ');
         $response->assertSee('GEZİYOR');
         $response->assertSee('Keşfet · Tanış · Yaşa');
-        $response->assertSee('Bu Haftanın');
-        $response->assertSee('Rotaları');
-        $response->assertSee('Keşfetmeye Başla');
-        $response->assertSee('Haftalık Turlar');
-        $response->assertSee('Profesyonel Rehber');
-        $response->assertSee('Öğrenci Dostu Fiyat');
-        $response->assertSee('@RTEUGEZIYOR');
+        $response->assertSee('Bu haftanın');
+        $response->assertSee('rotaları.');
+        $response->assertSee('Turları gör');
+        $response->assertSee('Takvimde ne var?');
+        $response->assertSee('Güvenli ulaşım');
+        $response->assertSee('Nasıl katılırım?');
+        $response->assertSee('@rteugeziyor');
+        $response->assertSee(route('join'), false);
         $response->assertSee(route('contact'), false);
         $response->assertSee(route('jobs.create'), false);
         $response->assertSee('<link rel="canonical" href="'.url('/').'">', false);
@@ -100,14 +101,21 @@ class PublicPagesTest extends TestCase
         }
     }
 
-    public function test_tour_card_opens_details_and_links_to_contact_with_the_tour_preselected(): void
+    public function test_tour_card_links_to_the_tour_page_which_links_to_the_join_form(): void
     {
         $tour = TourDeparture::query()->bookable()->ordered()->firstOrFail();
 
         $this->get('/')->assertOk()
-            ->assertSee('id="tour-'.$tour->id.'"', false)
-            ->assertSee(route('contact', ['tur' => $tour->id]), false)
-            ->assertSee('Katılmak İstiyorum');
+            ->assertSee('href="'.$tour->public_url.'"', false);
+
+        $this->get($tour->public_url)->assertOk()
+            ->assertSee(e(route('join', ['tur' => $tour->id])), false)
+            ->assertSee('Katılmak istiyorum');
+
+        $this->get(route('join', ['tur' => $tour->id]))->assertOk()
+            ->assertSee('name="tour_departure_id" value="'.$tour->id.'"', false);
+
+        // Eski bağlantılar (?tur=) iletişim formunda da çalışmaya devam eder.
 
         $this->get('/iletisim?tur='.$tour->id)->assertOk()
             ->assertSee('<option value="'.$tour->id.'" selected', false);
@@ -145,6 +153,8 @@ class PublicPagesTest extends TestCase
             ->assertSee(url('/'), false)
             ->assertSee(route('contact'), false)
             ->assertSee(route('jobs.create'), false)
+            ->assertSee(route('join'), false)
+            ->assertSee(TourDeparture::query()->bookable()->ordered()->firstOrFail()->public_url, false)
             ->assertDontSee('/turlar', false);
 
         $this->get('/robots.txt')->assertOk()
@@ -253,7 +263,7 @@ class PublicPagesTest extends TestCase
     public function test_job_application_form_is_shown(): void
     {
         $this->get('/is-basvurusu')->assertOk()
-            ->assertSee('İş Başvurusu')
+            ->assertSee('Ekibe katıl')
             ->assertSee('action="'.route('jobs.store').'"', false)
             ->assertSee('enctype="multipart/form-data"', false)
             ->assertSee('name="cv"', false)

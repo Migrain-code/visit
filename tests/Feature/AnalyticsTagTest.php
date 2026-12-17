@@ -56,6 +56,7 @@ class AnalyticsTagTest extends TestCase
         // Yönetim paneli ziyaretleri Analytics'e gitmemeli; ziyaretçi verisini kirletir.
         $this->actingAs(User::first());
 
-        $this->get('/admin/site-settings')->assertOk()->assertDontSee('googletagmanager.com', false);
+        $this->get('/panel/ayarlar')->assertOk()->assertDontSee('googletagmanager.com', false);
+        $this->get('/panel')->assertOk()->assertDontSee('googletagmanager.com', false);
     }
 }

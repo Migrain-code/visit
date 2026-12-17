@@ -2,14 +2,18 @@
 
 namespace Tests\Feature;
 
-use App\Filament\Support\FormHelpers;
+use App\Livewire\Panel\Settings;
+use App\Livewire\Panel\Tours\Form as TourForm;
 use App\Models\ReservationRequest;
+use App\Models\Setting;
+use App\Models\TourDeparture;
+use App\Models\User;
 use App\Services\Media\WebpConverter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Features\SupportFileUploads\FileUploadConfiguration;
-use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class WebpConversionTest extends TestCase
@@ -130,31 +134,39 @@ class WebpConversionTest extends TestCase
         $this->assertSame([320, 240], [$w, $h]);
     }
 
-    public function test_admin_image_fields_save_through_the_converter(): void
+    public function test_panel_image_fields_save_through_the_converter(): void
     {
         Storage::fake('public');
         Storage::fake(FileUploadConfiguration::disk());
 
-        // Paneldeki TÜM görsel alanları (tur kartı, personel, site
-        // ayarları) bu yardımcıdan geçer; yüklenen dosya Livewire geçici dosyasıdır.
-        $temporary = UploadedFile::fake()->image('Bozcaada Sahil.jpg', 2600, 1300)
-            ->storeAs(FileUploadConfiguration::path(), 'gecici-yukleme.jpg', ['disk' => FileUploadConfiguration::disk()]);
-        $this->assertNotFalse($temporary);
+        $tour = TourDeparture::create(['title' => 'Bozcaada', 'starts_at' => now()->addDays(9)->setTime(8, 0), 'price' => 900]);
+        $this->actingAs(User::where('is_super_admin', true)->firstOrFail());
 
-        $file = TemporaryUploadedFile::createFromLivewire('gecici-yukleme.jpg');
+        // Tur kapağı: telefondan gelen büyük JPEG WebP'ye çevrilir, uzun kenarı 2200 px olur.
+        Livewire::test(TourForm::class, ['tour' => $tour])
+            ->set('photo', UploadedFile::fake()->image('Bozcaada Sahil.jpg', 2600, 1300))
+            ->call('save')
+            ->assertHasNoErrors();
 
-        // Filament, dosyayı kaydederken alana tanımlı geri çağrıyı bu şekilde çalıştırır
-        // (BaseFileUpload::saveUploadedFiles). Varsayılan kaydedici dosyayı ÇEVİRMEDEN taşır.
-        $field = FormHelpers::imageUpload('image', 'tours', 'Kapak görseli');
-        $saveUsing = (fn () => $this->saveUploadedFileUsing)->call($field);
-        $path = $field->evaluate($saveUsing, ['file' => $file]);
-
+        $path = (string) $tour->fresh()->image;
         $this->assertStringStartsWith('tours/', $path);
         $this->assertStringEndsWith('.webp', $path);
         Storage::disk('public')->assertExists($path);
 
         [$w, $h] = getimagesizefromstring(Storage::disk('public')->get($path));
         $this->assertSame([2200, 1100], [$w, $h]);
+
+        // Site ayarlarındaki üst görsel de aynı yoldan geçer.
+        Livewire::test(Settings::class)
+            ->set('heroUpload', UploadedFile::fake()->image('hero.png', 1600, 900))
+            ->call('save')
+            ->assertHasNoErrors();
+
+        Setting::flush();
+        $hero = (string) setting('hero_image');
+        $this->assertStringStartsWith('site/', $hero);
+        $this->assertStringEndsWith('.webp', $hero);
+        Storage::disk('public')->assertExists($hero);
     }
 
     public function test_reservation_form_does_not_accept_file_uploads(): void

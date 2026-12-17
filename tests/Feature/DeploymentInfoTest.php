@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Filament\Pages\SystemCommands;
 use App\Models\User;
 use App\Support\DeploymentInfo;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -97,10 +96,10 @@ class DeploymentInfoTest extends TestCase
             }
         });
 
-        $this->actingAs($this->admin())->get(SystemCommands::getUrl())
+        $this->actingAs($this->admin())->get(route('panel.system'))
             ->assertOk()
             ->assertSee('a16cc0b')
-            ->assertSee('Derlenmiş dosyalar koddan daha yeni.', false);
+            ->assertSee('Derlenmiş dosyalar koddan yeni.', false);
     }
 
     public function test_no_warning_when_code_and_build_arrive_together(): void
@@ -118,9 +117,9 @@ class DeploymentInfoTest extends TestCase
             }
         });
 
-        $this->actingAs($this->admin())->get(SystemCommands::getUrl())
+        $this->actingAs($this->admin())->get(route('panel.system'))
             ->assertOk()
-            ->assertDontSee('Derlenmiş dosyalar koddan daha yeni.', false);
+            ->assertDontSee('Derlenmiş dosyalar koddan yeni.', false);
     }
 
     private function admin(): User

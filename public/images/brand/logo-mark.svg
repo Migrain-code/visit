@@ -1,8 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="RTEÜ Geziyor">
-  <rect width="64" height="64" rx="16" fill="#0d2544"/>
-  <circle cx="44" cy="22" r="7" fill="#ffc530"/>
-  <path d="M6 46 L22 22 L32 36 L38 29 L58 46 Z" fill="#ffffff"/>
-  <path d="M6 46 L22 22 L30 34 L22 46 Z" fill="#dfe9f3"/>
-  <path d="M8 51h48" stroke="#12b5cb" stroke-width="3" stroke-linecap="round"/>
-  <path d="M12 56h40" stroke="#0d7de0" stroke-width="3" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" role="img" aria-label="RTEÜ Geziyor"><rect width="36" height="36" rx="11" fill="#0d2544"/><circle cx="24.5" cy="12" r="4.5" fill="#ffc530"/><path d="M5 28l9-12 6 8 4-5 7 9z" fill="#fff"/></svg>

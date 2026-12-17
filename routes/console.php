@@ -32,3 +32,27 @@ InProcess::command('model:prune', ['--model' => [CommandRun::class]])->dailyAt('
  * kayıtlar da kalkıştan önce bir araca yerleşsin.
  */
 InProcess::command('tours:allocate-upcoming')->hourly()->withoutOverlapping();
+
+/*
+ * Rehberlere kalkıştan önceki akşam hatırlatma bildirimi.
+ */
+InProcess::command('tours:remind-guides')->dailyAt('20:00')->withoutOverlapping();
+
+/*
+ * 24 saattir aranmamış katılım talepleri (talep başına bir kez). Gece bildirim
+ * gitmesin diye yalnız 09:00–21:00 arası; gece gecikmeye düşen talep sabah 09:00'da bildirilir.
+ */
+InProcess::command('requests:remind-overdue')->hourly()->between('9:00', '21:00')->withoutOverlapping();
+
+// Kalkışa 3 gün kala ödemesi eksik gruplar (tur başına günde bir kez).
+InProcess::command('groups:remind-unpaid')->dailyAt('10:00')->withoutOverlapping();
+
+// Yöneticiye sabah özeti: dün ne oldu, ne bekliyor, bu haftanın turları.
+InProcess::command('reports:daily-summary')->dailyAt('08:30')->withoutOverlapping();
+
+/*
+ * Kuyruk (bildirimler) için yedek işçi: sunucuda ayrı "queue:work" cron satırı
+ * kurulmamış olsa da bildirimler dakikada bir gönderilir. Kuyruk boşsa hemen çıkar.
+ * Listenin SONUNDA durur: aynı dakikadaki diğer görevleri bekletmesin.
+ */
+InProcess::command('queue:work', ['--stop-when-empty' => true, '--max-time' => 45, '--tries' => 3])->everyMinute()->withoutOverlapping();

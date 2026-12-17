@@ -2,35 +2,26 @@
 
 namespace Tests\Feature;
 
-use App\Filament\Pages\VehicleWizard;
-use App\Filament\Resources\VehicleHistory\VehicleHistoryResource;
+use App\Livewire\Panel\Fleet;
+use App\Livewire\Panel\Tours\Vehicles as VehicleBoard;
 use App\Models\DepartureVehicle;
 use App\Models\TourDeparture;
 use App\Models\TourGroup;
 use App\Models\Vehicle;
-use Filament\Facades\Filament;
-use Filament\Forms\Components\Repeater;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\Constraints\SeeInOrder;
 use Livewire\Livewire;
 use Tests\Concerns\CreatesStaff;
 use Tests\TestCase;
 
 /**
- * Araç Liste Sihirbazı ve Araç Geçmişi.
+ * Turun araçları (/panel/turlar/{id}/araclar) ve araç geçmişi (/panel/filo).
  */
 class VehicleWizardTest extends TestCase
 {
     use CreatesStaff, RefreshDatabase;
 
     protected bool $seed = true;
-
-    protected function setUp(): void
-    {
-        parent::setUp();
-
-        $undo = Repeater::fake();
-        $this->beforeApplicationDestroyed($undo);
-    }
 
     private function tour(array $attributes = []): TourDeparture
     {
@@ -52,34 +43,44 @@ class VehicleWizardTest extends TestCase
         return $group->refresh();
     }
 
-    public function test_wizard_saves_vehicles_with_details_and_seats_the_groups(): void
+    public function test_vehicles_are_saved_with_details_and_the_groups_are_seated(): void
     {
         $this->actingAs($this->operations());
-        Filament::setCurrentPanel(Filament::getPanel('admin'));
 
         $tour = $this->tour();
-        $guide = $this->guide(['name' => 'Rehber Ali']);
+        $guide = $this->guide(['name' => 'Ali Kaya']);
         $fleet = Vehicle::where('seat_count', 19)->firstOrFail();
 
         foreach ([9, 8, 5] as $size) {
             $this->group($tour, $size);
         }
 
-        $wizard = Livewire::test(VehicleWizard::class)
-            ->fillForm([
-                'tour_departure_id' => $tour->id,
-                'vehicles' => [
-                    ['vehicle_id' => $fleet->id, 'name' => '19 Koltuklu Minibüs', 'seat_count' => 19, 'plate' => '53 AB 123', 'driver_name' => 'Ali Usta, Veli Usta', 'driver_phone' => '05320000000', 'cost' => 4500, 'guide_id' => $guide->id, 'notes' => 'Sabah 6:45 hazır', 'reserved_seats' => 0],
-                    ['vehicle_id' => null, 'name' => 'Kiralık Minibüs', 'seat_count' => 12, 'plate' => '53 CD 456', 'driver_name' => null, 'driver_phone' => null, 'cost' => 6000, 'guide_id' => null, 'notes' => null, 'reserved_seats' => 1],
-                ],
-            ])
-            ->call('save')
-            ->assertHasNoFormErrors();
+        $board = Livewire::test(VehicleBoard::class, ['tour' => $tour])
+            ->call('newVehicle')
+            ->set('vehicle.vehicle_id', (string) $fleet->id)
+            ->set('vehicle.name', '19 Koltuklu Minibüs')
+            ->set('vehicle.plate', '53 ab 123')
+            ->set('vehicle.driver_name', 'Ali Usta, Veli Usta')
+            ->set('vehicle.driver_phone', '05320000000')
+            ->set('vehicle.cost', '4500')
+            ->set('vehicle.guide_id', (string) $guide->id)
+            ->set('vehicle.notes', 'Sabah 6:45 hazır')
+            ->call('saveVehicle')
+            ->assertHasNoErrors()
+            ->call('newVehicle')
+            ->set('vehicle.name', 'Kiralık Minibüs')
+            ->set('vehicle.seat_count', '12')
+            ->set('vehicle.reserved_seats', '1')
+            ->set('vehicle.plate', '53 CD 456')
+            ->set('vehicle.cost', '6000')
+            ->call('saveVehicle')
+            ->assertHasNoErrors();
 
         $vehicles = $tour->vehicles()->get();
         $this->assertCount(2, $vehicles);
         $this->assertSame(['19 Koltuklu Minibüs', 'Kiralık Minibüs'], $vehicles->pluck('name')->all());
-        $this->assertSame('53 AB 123', $vehicles[0]->plate);
+        $this->assertSame('53 AB 123', $vehicles[0]->plate, 'plaka büyük harfle yazılır');
+        $this->assertSame($fleet->id, $vehicles[0]->vehicle_id);
         $this->assertSame('Ali Usta, Veli Usta', $vehicles[0]->driver_name);
         $this->assertSame($guide->id, $vehicles[0]->guide_id);
         $this->assertSame('4500.00', (string) $vehicles[0]->cost);
@@ -87,23 +88,22 @@ class VehicleWizardTest extends TestCase
         $this->assertSame(10500.0, $tour->fresh()->vehicle_cost);
 
         // Grupları yerleştir: 22 yolcu tek araca sığmaz; 9+8 = 17 ilk araca, 5'lik ikinciye; kimse bölünmez.
-        $wizard->callAction('allocate');
+        $board->call('autoPlace');
 
         $this->assertSame(0, $tour->fresh()->unassigned_passengers);
         $this->assertSame(17, $vehicles[0]->fresh()->occupied_seats);
         $this->assertSame(5, $vehicles[1]->fresh()->occupied_seats);
 
-        // Özet kartlarında boş koltuk görünür.
-        $wizard->assertSee('Boş koltuk')->assertSee('Rehber: Rehber Ali');
+        // Araç kartında rehberin adı görünür.
+        $board->assertSee('Rehber Ali');
 
         // Araç rehberi artık bu turu görür.
         $this->assertTrue(TourDeparture::query()->visibleTo($guide)->whereKey($tour->id)->exists());
     }
 
-    public function test_wizard_edits_in_place_and_removing_a_vehicle_releases_its_groups(): void
+    public function test_editing_a_vehicle_in_place_and_removing_one_releases_its_groups(): void
     {
         $this->actingAs($this->operations());
-        Filament::setCurrentPanel(Filament::getPanel('admin'));
 
         $tour = $this->tour();
         $keep = $tour->vehicles()->create(['name' => 'Kalan', 'seat_count' => 19]);
@@ -111,62 +111,69 @@ class VehicleWizardTest extends TestCase
         $group = $this->group($tour, 4);
         $group->forceFill(['departure_vehicle_id' => $drop->id])->saveQuietly();
 
-        // Sayfa ?tour= ile açılınca mevcut araçlar forma gelir.
-        $wizard = Livewire::withQueryParams(['tour' => $tour->id])->test(VehicleWizard::class);
-        $this->assertCount(2, $wizard->get('data.vehicles'));
-        $this->assertSame('Kalan', $wizard->get('data.vehicles.0.name'));
+        $board = Livewire::test(VehicleBoard::class, ['tour' => $tour])
+            ->call('editVehicle', $keep->id)
+            ->assertSet('vehicle.name', 'Kalan')
+            ->set('vehicle.name', 'Kalan (güncel)')
+            ->set('vehicle.seat_count', '24')
+            ->set('vehicle.cost', '3000')
+            ->call('saveVehicle')
+            ->assertHasNoErrors();
 
-        $wizard->fillForm([
-            'tour_departure_id' => $tour->id,
-            'vehicles' => [
-                ['id' => $keep->id, 'vehicle_id' => null, 'name' => 'Kalan (güncel)', 'seat_count' => 24, 'plate' => '53 X 1', 'cost' => 3000, 'reserved_seats' => 0],
-            ],
-        ])->call('save')->assertHasNoFormErrors();
+        $board->call('deleteVehicle', $drop->id);
 
         $this->assertSame(['Kalan (güncel)'], $tour->vehicles()->pluck('name')->all());
         $this->assertSame(24, $keep->fresh()->seat_count);
-        $this->assertNull(DepartureVehicle::find($drop->id), 'listeden çıkarılan araç turdan silinir');
+        $this->assertSame($keep->id, $tour->vehicles()->value('id'), 'araç yerinde güncellenir, yenisi açılmaz');
+        $this->assertNull(DepartureVehicle::find($drop->id), 'kaldırılan araç turdan silinir');
         $this->assertNull($group->fresh()->departure_vehicle_id, 'içindeki grup silinmez, bekleyenlere döner');
         $this->assertSame(4, $group->fresh()->passenger_count);
     }
 
-    public function test_wizard_requires_the_allocation_permission(): void
+    public function test_changing_vehicles_requires_the_allocation_permission(): void
     {
-        $this->actingAs($this->registrar())->get('/admin/arac-sihirbazi')->assertForbidden();
-        $this->actingAs($this->staff(['allocation.manage']))->get('/admin/arac-sihirbazi')->assertOk();
+        $tour = $this->tour();
+        $vehicle = $tour->vehicles()->create(['name' => 'Minibüs', 'seat_count' => 19]);
+
+        $this->actingAs($this->registrar())->get(route('panel.tours.vehicles', $tour))->assertForbidden();
+
+        // Bütün grupları yöneten araçları görür ama değiştiremez.
+        $this->actingAs($this->staff(['groups.manage']));
+        Livewire::test(VehicleBoard::class, ['tour' => $tour])->call('newVehicle')->assertForbidden();
+        Livewire::test(VehicleBoard::class, ['tour' => $tour])->call('deleteVehicle', $vehicle->id)->assertForbidden();
+        $this->assertNotNull($vehicle->fresh());
+
+        $this->actingAs($this->staff(['allocation.manage']))->get(route('panel.tours.vehicles', $tour))->assertOk()->assertSee('wire:click="newVehicle"', false);
     }
 
-    public function test_vehicle_history_shows_which_vehicle_went_to_which_tour(): void
+    public function test_vehicle_history_shows_which_tours_a_fleet_vehicle_went_to(): void
     {
         $batum = $this->tour(['title' => 'Batum', 'starts_at' => now()->subDays(20)]);
         $uzungol = $this->tour(['title' => 'Uzungöl', 'starts_at' => now()->subDays(6)]);
-        $fleet = Vehicle::where('seat_count', 19)->firstOrFail();
+        $fleet = Vehicle::create(['name' => 'Geçmiş Minibüsü', 'seat_count' => 19, 'plate' => '53 AB 123']);
 
-        $a = $batum->vehicles()->create(['vehicle_id' => $fleet->id, 'plate' => '53 AB 123', 'cost' => 4000]);
+        $batum->vehicles()->create(['vehicle_id' => $fleet->id, 'plate' => '53 AB 123', 'cost' => 4000]);
         $b = $uzungol->vehicles()->create(['vehicle_id' => $fleet->id, 'plate' => '53 AB 123', 'cost' => 4200]);
-        $c = $uzungol->vehicles()->create(['name' => 'Kiralık', 'seat_count' => 46, 'plate' => '61 ZZ 999']);
+        $uzungol->vehicles()->create(['name' => 'Kiralık Otobüs', 'seat_count' => 46, 'plate' => '61 ZZ 999']);
         $this->group($uzungol, 7)->forceFill(['departure_vehicle_id' => $b->id])->saveQuietly();
 
-        $this->actingAs($this->operations());
-        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        // Rapor gören araç düzenleyemez ama geçmişi açabilir; ücreti de görür.
+        $this->actingAs($this->staff(['reports.view']));
 
-        $this->get('/admin/arac-gecmisi')->assertOk()->assertSee('Batum')->assertSee('Uzungöl')->assertSee('53 AB 123')->assertSee('7 / 19');
+        $this->get(route('panel.fleet'))->assertOk()->assertSee('Geçmiş Minibüsü')->assertSee('· 2 tur', false);
 
-        $page = VehicleHistoryResource::getPages()['index']->getPage();
+        $page = Livewire::test(Fleet::class)->call('history', $fleet->id);
+        $html = $page->html();
 
-        Livewire::test($page)
-            ->filterTable('vehicle_id', $fleet->id)
-            ->assertCanSeeTableRecords([$a, $b])
-            ->assertCanNotSeeTableRecords([$c]);
+        // En yeni tur üstte; araçtaki yolcu / koltuk ve ücret görünür. Filo dışı araç listede yok.
+        $this->assertThat(['Uzungöl', '7 / 19', money_label(4200), 'Batum', '0 / 19'], new SeeInOrder($html));
+        $this->assertStringContainsString('2 tur, 7 yolcu', $html);
+        $this->assertStringContainsString(money_label(8200), $html);
+        $this->assertStringNotContainsString('Kiralık Otobüs', $html);
 
-        Livewire::test($page)
-            ->filterTable('plate', ['plate' => 'ZZ'])
-            ->assertCanSeeTableRecords([$c])
-            ->assertCanNotSeeTableRecords([$a, $b]);
+        $page->call('edit', $fleet->id)->assertForbidden();
 
-        Livewire::test($page)
-            ->filterTable('dates', ['from' => now()->subDays(10)->toDateString(), 'until' => null])
-            ->assertCanSeeTableRecords([$b, $c])
-            ->assertCanNotSeeTableRecords([$a]);
+        // Yalnız grup kaydı yapan filoyu ve geçmişini göremez.
+        $this->actingAs($this->registrar())->get(route('panel.fleet'))->assertForbidden();
     }
 }

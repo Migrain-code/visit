@@ -39,15 +39,17 @@ class ReservationRequest extends Model
 
     protected $fillable = [
         'name', 'phone', 'email', 'tour_departure_id',
-        'people_count', 'preferred_date', 'message', 'kvkk_accepted', 'status', 'admin_notes',
+        'people_count', 'companions', 'pickup_point', 'preferred_date', 'message', 'kvkk_accepted', 'status', 'admin_notes',
         'source', 'page_url', 'ip', 'user_agent',
         'assigned_to', 'assigned_by', 'assigned_at', 'assignment_note',
+        'referral_link_id', 'referred_by',
     ];
 
     protected function casts(): array
     {
         return [
             'people_count' => 'integer',
+            'companions' => 'array',
             'preferred_date' => 'date',
             'kvkk_accepted' => 'boolean',
             'assigned_at' => 'datetime',
@@ -68,6 +70,18 @@ class ReservationRequest extends Model
     public function assigner(): BelongsTo
     {
         return $this->belongsTo(User::class, 'assigned_by');
+    }
+
+    /** Talep bir personelin kayıt linkinden geldiyse o link. */
+    public function referralLink(): BelongsTo
+    {
+        return $this->belongsTo(ReferralLink::class);
+    }
+
+    /** Linkiyle bu kaydı getiren personel. */
+    public function referrer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'referred_by');
     }
 
     /** Bu talepten açılan grup kaydı. */
@@ -91,6 +105,25 @@ class ReservationRequest extends Model
             // Atama yapıldıysa talep artık "yeni" değildir.
             'status' => $this->status === self::STATUS_NEW ? self::STATUS_CONTACTED : $this->status,
         ])->save();
+    }
+
+    /**
+     * Başvuran + yanında getirdikleri: [['name' => .., 'phone' => ..], ...].
+     * Eski kayıtlarda arkadaş listesi yoktur; yalnız başvuran döner.
+     *
+     * @return array<int, array{name: string, phone: ?string}>
+     */
+    public function getPeopleAttribute(): array
+    {
+        $people = [['name' => (string) $this->name, 'phone' => $this->phone]];
+
+        foreach ((array) $this->companions as $companion) {
+            if (filled($companion['name'] ?? null)) {
+                $people[] = ['name' => (string) $companion['name'], 'phone' => $companion['phone'] ?? null];
+            }
+        }
+
+        return $people;
     }
 
     public function getStatusLabelAttribute(): string

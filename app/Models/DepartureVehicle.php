@@ -123,6 +123,41 @@ class DepartureVehicle extends Model
         return max(0, $this->usable_seats - $this->occupied_seats);
     }
 
+    /** "otobüs" / "midibüs" / "minibüs" / "araç" — "2. otobüs" gibi kısa adlar için. */
+    public function getKindAttribute(): string
+    {
+        $name = mb_strtolower((string) $this->name, 'UTF-8');
+
+        foreach (['otobüs', 'midibüs', 'minibüs', 'minivan', 'van'] as $kind) {
+            if (str_contains($name, $kind)) {
+                return $kind;
+            }
+        }
+
+        return 'araç';
+    }
+
+    /** Tur içindeki sırası (1'den başlar); araç listesi verilmezse sorgulanır. */
+    public function position(?iterable $siblings = null): int
+    {
+        $ids = collect($siblings ?? static::query()
+            ->where('tour_departure_id', $this->tour_departure_id)
+            ->orderBy('sort_order')->orderBy('id')
+            ->pluck('id'))
+            ->map(fn ($v) => is_object($v) ? $v->getKey() : $v)
+            ->values();
+
+        $index = $ids->search($this->getKey());
+
+        return $index === false ? 1 : $index + 1;
+    }
+
+    /** "2. otobüs" */
+    public function shortLabel(?iterable $siblings = null): string
+    {
+        return $this->position($siblings).'. '.$this->kind;
+    }
+
     public function getLabelAttribute(): string
     {
         return collect([$this->name, $this->seat_count.' koltuk', $this->plate])->filter()->implode(' · ');

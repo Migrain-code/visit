@@ -3,10 +3,8 @@
 namespace Tests\Feature;
 
 use App\Enums\GroupStatus;
-use App\Filament\Resources\TourDepartures\Pages\CreateTourDeparture;
-use App\Filament\Resources\TourDepartures\Pages\DepartureAllocation;
-use App\Filament\Resources\TourGroups\Pages\CreateTourGroup;
-use App\Filament\Resources\TourGroups\Pages\EditTourGroup;
+use App\Livewire\Panel\Groups\Form as GroupForm;
+use App\Livewire\Panel\Tours\Vehicles as VehicleBoard;
 use App\Models\Passenger;
 use App\Models\ReservationRequest;
 use App\Models\Setting;
@@ -14,11 +12,10 @@ use App\Models\TourDeparture;
 use App\Models\TourGroup;
 use App\Models\Vehicle;
 use App\Services\Allocation\DepartureAllocator;
-use Filament\Facades\Filament;
-use Filament\Forms\Components\Repeater;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use RuntimeException;
 use Tests\Concerns\CreatesStaff;
@@ -39,18 +36,6 @@ class TourOperationsTest extends TestCase
     private const TC = ['10000000146', '10000000214', '10000000382', '10000000450', '10000000528', '10000000696'];
 
     private int $tcSerial = 0;
-
-    /**
-     * Yolcu satırları testte 0, 1, 2... diye anahtarlanır. Aksi hâlde her satır rastgele
-     * bir kimlik alır ve fillForm() listesi varsayılan boş satırın YANINA eklenir.
-     */
-    protected function setUp(): void
-    {
-        parent::setUp();
-
-        $undo = Repeater::fake();
-        $this->beforeApplicationDestroyed($undo);
-    }
 
     /** @param array<int, int> $seats tura atanacak araçların koltuk sayıları */
     private function departure(array $seats = [], array $attributes = []): TourDeparture
@@ -117,27 +102,28 @@ class TourOperationsTest extends TestCase
         $this->assertSame('4500.00', (string) $assigned->cost);
     }
 
-    public function test_selected_fleet_vehicles_are_attached_when_a_tour_is_created(): void
+    public function test_fleet_vehicles_are_added_to_a_tour_from_the_vehicles_screen(): void
     {
         $this->actingAs($this->admin());
-        Filament::setCurrentPanel(Filament::getPanel('admin'));
 
-        $fleet = Vehicle::query()->whereIn('seat_count', [19, 50])->pluck('id')->all();
+        $departure = $this->departure();
+        $fleet = Vehicle::query()->whereIn('seat_count', [19, 50])->get();
 
-        Livewire::test(CreateTourDeparture::class)
-            ->fillForm([
-                'title' => 'Uzungöl',
-                'starts_at' => now()->addDays(45)->setTime(8, 0)->format('Y-m-d H:i:s'),
-                'status' => 'open',
-                'vehicle_ids' => $fleet,
-            ])
-            ->call('create')
-            ->assertHasNoFormErrors();
+        $board = Livewire::test(VehicleBoard::class, ['tour' => $departure]);
 
-        $departure = TourDeparture::query()->latest('id')->firstOrFail();
+        foreach ($fleet as $vehicle) {
+            // Filodan seçilince ad, koltuk ve plaka kendiliğinden dolar.
+            $board->call('newVehicle')
+                ->set('vehicle.vehicle_id', (string) $vehicle->id)
+                ->assertSet('vehicle.seat_count', (string) $vehicle->seat_count)
+                ->assertSet('vehicle.name', (string) $vehicle->name)
+                ->call('saveVehicle')
+                ->assertHasNoErrors();
+        }
 
         $this->assertSame([19, 50], $departure->vehicles()->orderBy('seat_count')->pluck('seat_count')->all());
-        $this->assertSame(69, $departure->capacity);
+        $this->assertSame($fleet->sortBy('seat_count')->pluck('id')->all(), $departure->vehicles()->orderBy('seat_count')->pluck('vehicle_id')->all());
+        $this->assertSame(69, $departure->fresh()->capacity);
     }
 
     public function test_seat_statistics_and_public_availability(): void
@@ -409,26 +395,50 @@ class TourOperationsTest extends TestCase
         ], $overrides);
     }
 
+    /**
+     * Paneldeki "Yolcu ekle" formunu doldurup kaydeder.
+     *
+     * @param  array<int, array<string, mixed>>  $passengers
+     * @param  array<string, mixed>  $fields
+     */
+    private function addGroup(int $departureId, array $passengers, array $fields = []): Testable
+    {
+        $page = Livewire::test(GroupForm::class)->set('tourId', $departureId);
+
+        foreach ($fields + ['status' => 'confirmed'] as $key => $value) {
+            $page->set($key, $value);
+        }
+
+        return $page->set('passengers', array_map(fn (array $p) => $this->row($p), $passengers))->call('save');
+    }
+
+    /** Formdaki bir yolcu satırı (boş alanlar formdaki gibi boş metin). */
+    private function row(array $passenger): array
+    {
+        $row = array_merge([
+            'id' => null, 'first_name' => '', 'last_name' => '', 'phone' => '', 'tc_no' => '', 'passport_no' => '',
+            'is_foreign' => false, 'pickup_point' => '', 'gender' => null, 'age' => '', 'notes' => '',
+        ], $passenger);
+
+        foreach (['phone', 'tc_no', 'passport_no', 'pickup_point', 'age'] as $key) {
+            $row[$key] = (string) ($row[$key] ?? '');
+        }
+
+        return $row;
+    }
+
     public function test_staff_adds_passengers_and_they_become_an_auto_named_group(): void
     {
         $registrar = $this->registrar();
         $this->actingAs($registrar);
-        Filament::setCurrentPanel(Filament::getPanel('admin'));
 
         $departure = $this->departure([19]);
 
-        Livewire::test(CreateTourGroup::class)
-            ->fillForm([
-                'tour_departure_id' => $departure->id,
-                'status' => 'confirmed',
-                'passengers' => [
-                    $this->passenger(),
-                    $this->passenger(['first_name' => 'Mehmet', 'tc_no' => self::TC[1], 'gender' => 'male', 'phone' => null, 'pickup_point' => 'Rize Otogar']),
-                    $this->passenger(['first_name' => 'Elif', 'tc_no' => self::TC[2], 'phone' => null]),
-                ],
-            ])
-            ->call('create')
-            ->assertHasNoFormErrors();
+        $this->addGroup($departure->id, [
+            $this->passenger(),
+            $this->passenger(['first_name' => 'Mehmet', 'tc_no' => self::TC[1], 'gender' => 'male', 'phone' => null, 'pickup_point' => 'Rize Otogar']),
+            $this->passenger(['first_name' => 'Elif', 'tc_no' => self::TC[2], 'phone' => null]),
+        ])->assertHasNoErrors()->assertRedirect();
 
         $group = TourGroup::query()->where('tour_departure_id', $departure->id)->firstOrFail();
 
@@ -445,12 +455,8 @@ class TourOperationsTest extends TestCase
         $this->assertSame('100******46', $first->masked_identity, 'liste ekranlarında kimlik maskelenir');
 
         // İkinci kayıt "Grup 2" olur; ad verilirse o kullanılır.
-        Livewire::test(CreateTourGroup::class)
-            ->fillForm(['tour_departure_id' => $departure->id, 'status' => 'confirmed', 'passengers' => [$this->passenger(['tc_no' => self::TC[3], 'first_name' => 'Can'])]])
-            ->call('create')->assertHasNoFormErrors();
-        Livewire::test(CreateTourGroup::class)
-            ->fillForm(['tour_departure_id' => $departure->id, 'status' => 'confirmed', 'name' => 'Turizm 2. sınıf', 'passengers' => [$this->passenger(['tc_no' => self::TC[4], 'first_name' => 'Ece'])]])
-            ->call('create')->assertHasNoFormErrors();
+        $this->addGroup($departure->id, [$this->passenger(['tc_no' => self::TC[3], 'first_name' => 'Can'])])->assertHasNoErrors();
+        $this->addGroup($departure->id, [$this->passenger(['tc_no' => self::TC[4], 'first_name' => 'Ece'])], ['name' => 'Turizm 2. sınıf'])->assertHasNoErrors();
 
         $this->assertSame(['Grup 1', 'Grup 2', 'Turizm 2. sınıf'], $departure->groups()->pluck('name')->all());
         $this->assertSame('Grup 3', TourGroup::nextName($departure->id));
@@ -459,28 +465,19 @@ class TourOperationsTest extends TestCase
     public function test_identity_numbers_are_validated(): void
     {
         $this->actingAs($this->admin());
-        Filament::setCurrentPanel(Filament::getPanel('admin'));
 
         $departure = $this->departure([19]);
-        $base = ['tour_departure_id' => $departure->id, 'status' => 'confirmed'];
 
         // 11 haneden kısa numara reddedilir.
-        Livewire::test(CreateTourGroup::class)
-            ->fillForm($base + ['passengers' => [$this->passenger(['tc_no' => '1234567890'])]])
-            ->call('create')
-            ->assertHasFormErrors();
+        $this->addGroup($departure->id, [$this->passenger(['tc_no' => '1234567890'])])->assertHasErrors('passengers.0.tc_no');
 
-        // Aynı kişi aynı forma iki kez yazılamaz.
-        Livewire::test(CreateTourGroup::class)
-            ->fillForm($base + ['passengers' => [$this->passenger(), $this->passenger(['first_name' => 'Kopya'])]])
-            ->call('create')
-            ->assertHasFormErrors();
+        // Aynı kişi aynı forma iki kez yazılamaz (boşluklu yazılsa da).
+        $this->addGroup($departure->id, [$this->passenger(), $this->passenger(['first_name' => 'Kopya', 'tc_no' => '100 000 001 46'])])
+            ->assertHasErrors(['passengers.0.tc_no', 'passengers.1.tc_no']);
 
         // Kesin kayıtta kimlik ve cinsiyet zorunludur.
-        Livewire::test(CreateTourGroup::class)
-            ->fillForm($base + ['passengers' => [$this->passenger(['tc_no' => null, 'gender' => null])]])
-            ->call('create')
-            ->assertHasFormErrors();
+        $this->addGroup($departure->id, [$this->passenger(['tc_no' => null, 'gender' => null])])
+            ->assertHasErrors(['passengers.0.tc_no', 'passengers.0.gender']);
 
         $this->assertSame(0, TourGroup::where('tour_departure_id', $departure->id)->count());
     }
@@ -488,7 +485,6 @@ class TourOperationsTest extends TestCase
     public function test_the_same_person_cannot_be_registered_twice_on_one_tour(): void
     {
         $this->actingAs($this->admin());
-        Filament::setCurrentPanel(Filament::getPanel('admin'));
 
         $departure = $this->departure([19]);
         $other = $this->departure([19], ['starts_at' => now()->addDays(60)]);
@@ -496,35 +492,26 @@ class TourOperationsTest extends TestCase
         $existing = $this->group($departure, 0);
         $existing->passengers()->create($this->passenger());
 
-        $form = fn (int $departureId) => ['tour_departure_id' => $departureId, 'status' => 'confirmed', 'passengers' => [$this->passenger()]];
-
-        Livewire::test(CreateTourGroup::class)->fillForm($form($departure->id))->call('create')->assertHasFormErrors();
+        $this->addGroup($departure->id, [$this->passenger()])->assertHasErrors('passengers.0.tc_no');
 
         // Aynı kişi BAŞKA bir tura elbette kaydolabilir.
-        Livewire::test(CreateTourGroup::class)->fillForm($form($other->id))->call('create')->assertHasNoFormErrors();
+        $this->addGroup($other->id, [$this->passenger()])->assertHasNoErrors();
 
         // İptal edilen kayıt engel olmaz.
         $existing->update(['status' => GroupStatus::Cancelled->value]);
-        Livewire::test(CreateTourGroup::class)->fillForm($form($departure->id))->call('create')->assertHasNoFormErrors();
+        $this->addGroup($departure->id, [$this->passenger()])->assertHasNoErrors();
     }
 
     public function test_option_holds_seats_before_identity_details_are_known(): void
     {
         $this->actingAs($this->admin());
-        Filament::setCurrentPanel(Filament::getPanel('admin'));
 
         $departure = $this->departure([19]);
 
-        Livewire::test(CreateTourGroup::class)
-            ->fillForm([
-                'tour_departure_id' => $departure->id, 'status' => 'pending',
-                'passengers' => [
-                    ['first_name' => 'Hasan', 'last_name' => 'Kaya', 'phone' => '05321112233'],
-                    ['first_name' => 'Misafir', 'last_name' => '2'],
-                ],
-            ])
-            ->call('create')
-            ->assertHasNoFormErrors();
+        $this->addGroup($departure->id, [
+            ['first_name' => 'Hasan', 'last_name' => 'Kaya', 'phone' => '05321112233'],
+            ['first_name' => 'Misafir', 'last_name' => '2'],
+        ], ['status' => 'pending'])->assertHasNoErrors();
 
         $this->assertSame(2, TourDeparture::query()->withSeatStats()->findOrFail($departure->id)->seats_taken, 'opsiyon da koltuk tutar');
     }
@@ -532,27 +519,21 @@ class TourOperationsTest extends TestCase
     public function test_foreign_passengers_use_a_passport_number(): void
     {
         $this->actingAs($this->admin());
-        Filament::setCurrentPanel(Filament::getPanel('admin'));
 
         $departure = $this->departure([19]);
 
-        Livewire::test(CreateTourGroup::class)
-            ->fillForm([
-                'tour_departure_id' => $departure->id, 'status' => 'confirmed',
-                'passengers' => [['first_name' => 'John', 'last_name' => 'Smith', 'is_foreign' => true, 'passport_no' => 'P1234567', 'gender' => 'male']],
-            ])
-            ->call('create')
-            ->assertHasNoFormErrors();
+        $this->addGroup($departure->id, [
+            ['first_name' => 'John', 'last_name' => 'Smith', 'is_foreign' => true, 'passport_no' => 'P1234567', 'gender' => 'male'],
+        ])->assertHasNoErrors();
 
         $passenger = Passenger::where('passport_no', 'P1234567')->firstOrFail();
         $this->assertNull($passenger->tc_no);
         $this->assertSame('P1234567', $passenger->identity);
     }
 
-    public function test_editing_a_group_keeps_passengers_and_reports_when_it_no_longer_fits(): void
+    public function test_editing_a_group_keeps_passengers_and_its_vehicle(): void
     {
         $this->actingAs($this->admin());
-        Filament::setCurrentPanel(Filament::getPanel('admin'));
 
         $departure = $this->departure([3]);
         $group = $this->group($departure, 0);
@@ -562,18 +543,26 @@ class TourOperationsTest extends TestCase
         app(DepartureAllocator::class)->move($group->refresh(), $departure->vehicles()->first());
 
         // Değiştirmeden kaydetmek hiçbir şeyi bozmamalı.
-        Livewire::test(EditTourGroup::class, ['record' => $group->id])->call('save')->assertHasNoFormErrors();
+        Livewire::test(GroupForm::class, ['group' => $group])->call('save')->assertHasNoErrors()->assertRedirect();
 
         $group->refresh();
         $this->assertSame(3, $group->passenger_count);
         $this->assertNotNull($group->departure_vehicle_id);
         $this->assertSame([self::TC[0], self::TC[1], self::TC[2]], $group->passengers()->pluck('tc_no')->all());
+
+        // Dördüncü yolcu eklenince 3 kişilik araca sığmaz: grup bölünmez, araçtan çıkar.
+        $page = Livewire::test(GroupForm::class, ['group' => $group])->call('addPassenger');
+        $page->set('passengers.3', $this->row($this->passenger(['first_name' => 'Dördüncü', 'tc_no' => self::TC[3]])))
+            ->call('save')->assertHasNoErrors();
+
+        $group->refresh();
+        $this->assertSame(4, $group->passenger_count);
+        $this->assertNull($group->departure_vehicle_id, 'sığmayan grup araçtan çıkmalı');
     }
 
     public function test_contact_request_becomes_a_group(): void
     {
         $this->actingAs($this->admin());
-        Filament::setCurrentPanel(Filament::getPanel('admin'));
 
         $departure = $this->departure([19]);
         $request = ReservationRequest::create([
@@ -582,22 +571,20 @@ class TourOperationsTest extends TestCase
             'people_count' => 3, 'message' => 'Cam kenarı olursa seviniriz.', 'kvkk_accepted' => true,
         ]);
 
-        $page = Livewire::withQueryParams(['request' => $request->id])->test(CreateTourGroup::class);
+        $page = Livewire::withQueryParams(['talep' => $request->id])->test(GroupForm::class);
 
         // Form talepten ön doldurulur: tur ve kişi sayısı kadar yolcu satırı.
-        $page->assertFormSet(['tour_departure_id' => $departure->id]);
-        $this->assertCount(3, $page->get('data.passengers'));
+        $page->assertSet('tourId', $departure->id);
+        $this->assertCount(3, $page->get('passengers'));
 
         // İlk satır başvuranın adı ve telefonuyla gelir.
-        $this->assertSame(['Zeynep', 'Demir', '05329998877'], [$page->get('data.passengers.0.first_name'), $page->get('data.passengers.0.last_name'), $page->get('data.passengers.0.phone')]);
+        $this->assertSame(['Zeynep', 'Demir', '05329998877'], [$page->get('passengers.0.first_name'), $page->get('passengers.0.last_name'), $page->get('passengers.0.phone')]);
 
-        $page->fillForm([
-            'passengers' => [
-                $this->passenger(['first_name' => 'Zeynep', 'last_name' => 'Demir', 'phone' => '05329998877']),
-                $this->passenger(['first_name' => 'Can', 'last_name' => 'Demir', 'tc_no' => self::TC[1], 'gender' => 'male']),
-                $this->passenger(['first_name' => 'Ece', 'last_name' => 'Demir', 'tc_no' => self::TC[2]]),
-            ],
-        ])->call('create')->assertHasNoFormErrors();
+        $page->set('passengers', [
+            $this->row($this->passenger(['first_name' => 'Zeynep', 'last_name' => 'Demir', 'phone' => '05329998877'])),
+            $this->row($this->passenger(['first_name' => 'Can', 'last_name' => 'Demir', 'tc_no' => self::TC[1], 'gender' => 'male'])),
+            $this->row($this->passenger(['first_name' => 'Ece', 'last_name' => 'Demir', 'tc_no' => self::TC[2]])),
+        ])->call('save')->assertHasNoErrors()->assertRedirect(route('panel.requests'));
 
         $group = TourGroup::where('reservation_request_id', $request->id)->firstOrFail();
 
@@ -607,63 +594,68 @@ class TourOperationsTest extends TestCase
         $this->assertSame($group->id, $request->fresh()->group->id);
     }
 
-    // ---------- Dağılım panosu ----------
+    // ---------- Dağılım (panel: /panel/turlar/{id}/araclar) ----------
 
     public function test_allocation_board_actions(): void
     {
         $this->actingAs($this->admin());
-        Filament::setCurrentPanel(Filament::getPanel('admin'));
 
         $departure = $this->departure([19, 19]);
         [$first, $second] = $departure->vehicles()->get()->all();
         $groups = collect([5, 5, 5, 4, 4])->map(fn (int $size) => $this->group($departure, $size));
 
-        $board = Livewire::test(DepartureAllocation::class, ['record' => $departure->id])
-            ->assertSee('Yerleşmeyi bekleyen gruplar')
+        $board = Livewire::test(VehicleBoard::class, ['tour' => $departure])
+            ->assertSee('Otomatik yerleştir')
             ->assertSee('bölünmez');
 
-        $board->callAction('fillGaps');
+        $board->call('autoPlace');
         $this->assertSame(0, $departure->fresh()->unassigned_passengers);
         $this->assertNoVehicleOverflows($departure);
 
-        // Elle taşıma: 4'lü grubu ikinci araca al ve sabitle.
-        $mover = $groups->last();
-        $board->callAction('moveGroup', data: ['vehicle' => $second->id], arguments: ['group' => $mover->id]);
+        // Elle taşıma: 4'lü bir grubu boş koltuğu çok olan araca al ve sabitle.
+        $target = $departure->vehicles()->withOccupancy()->get()->sortByDesc(fn ($v) => $v->seat_count - $v->occupied_seats)->first();
+        $mover = $groups->map->refresh()->first(fn (TourGroup $g) => $g->passenger_count === 4 && $g->departure_vehicle_id !== $target->id);
+        $board->call('openMove', $mover->id)->call('moveTo', $target->id);
 
         $mover->refresh();
-        $this->assertSame($second->id, $mover->departure_vehicle_id);
+        $this->assertSame($target->id, $mover->departure_vehicle_id);
         $this->assertTrue($mover->is_pinned);
 
-        // Sabitlemeyi kaldır.
-        $board->call('togglePin', $mover->id);
-        $this->assertFalse($mover->fresh()->is_pinned);
+        // "Baştan dağıt" sabitlenen gruba dokunmaz.
+        $board->call('redistribute');
+        $this->assertSame($target->id, $mover->fresh()->departure_vehicle_id);
+        $this->assertNoVehicleOverflows($departure);
 
-        // Dolu araç "Taşı" listesinde hiç sunulmaz: seçilmeye çalışılırsa form reddeder.
-        $first->update(['seat_count' => $first->occupied_seats]);
-        Livewire::test(DepartureAllocation::class, ['record' => $departure->id])
-            ->callAction('moveGroup', data: ['vehicle' => $first->id], arguments: ['group' => $mover->id])
-            ->assertHasActionErrors(['vehicle']);
-        $this->assertSame($second->id, $mover->fresh()->departure_vehicle_id);
+        // Sığmayacağı araca taşıma reddedilir, grup yerinde kalır.
+        $full = $target->is($first) ? $second : $first;
+        $full->update(['seat_count' => $full->fresh()->occupied_seats + 3]);
+        $board->call('openMove', $mover->id)->call('moveTo', $full->id);
+        $this->assertSame($target->id, $mover->fresh()->departure_vehicle_id);
 
-        Livewire::test(DepartureAllocation::class, ['record' => $departure->id])->callAction('reset');
-        $this->assertSame(23, $departure->fresh()->unassigned_passengers);
+        // Araçtan çıkarılan grup bekleyenlere döner.
+        $board->call('openMove', $mover->id)->call('moveTo', null);
+        $mover->refresh();
+        $this->assertNull($mover->departure_vehicle_id);
+        $this->assertFalse($mover->is_pinned);
+        $this->assertSame(4, $departure->fresh()->unassigned_passengers);
     }
 
     public function test_group_manager_sees_the_board_but_cannot_change_it(): void
     {
         $this->actingAs($this->staff([\App\Enums\Permission::GroupsManage]));
-        Filament::setCurrentPanel(Filament::getPanel('admin'));
 
         $departure = $this->departure([19]);
         $group = $this->group($departure, 4);
 
-        Livewire::test(DepartureAllocation::class, ['record' => $departure->id])
+        Livewire::test(VehicleBoard::class, ['tour' => $departure])
             ->assertOk()
-            ->assertActionHidden('fillGaps')
-            ->assertActionHidden('reallocate')
-            ->assertActionHidden('reset')
-            ->call('togglePin', $group->id)
+            ->assertDontSee('Otomatik yerleştir')
+            ->assertDontSee('Baştan dağıt')
+            ->call('autoPlace')
             ->assertForbidden();
+
+        Livewire::test(VehicleBoard::class, ['tour' => $departure])->call('openMove', $group->id)->assertForbidden();
+        $this->assertNull($group->fresh()->departure_vehicle_id);
     }
 
     public function test_manifest_lists_passengers_vehicle_by_vehicle_with_pickup_points(): void

@@ -10,14 +10,17 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * Tur başına personel başına TEK satır (benzersiz). Personel kendi ekranında
  * bunların toplamını "kazancım" olarak görür; kasa raporunda gider kalemidir.
+ *
+ * `referral_amount`, tutarın kayıt linkinden gelen kısmıdır (ödemesi tamamlanan gruplar ×
+ * turun kişi başı link komisyonu). Elle yazılan fark korunur: bkz. ReferralCommission.
  */
 class TourCommission extends Model
 {
-    protected $fillable = ['tour_departure_id', 'user_id', 'amount', 'note', 'created_by'];
+    protected $fillable = ['tour_departure_id', 'user_id', 'amount', 'referral_amount', 'note', 'created_by'];
 
     protected function casts(): array
     {
-        return ['amount' => 'decimal:2'];
+        return ['amount' => 'decimal:2', 'referral_amount' => 'decimal:2'];
     }
 
     protected static function booted(): void

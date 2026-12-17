@@ -47,7 +47,7 @@
 </head>
 <body>
     <div class="toolbar">
-        <a href="{{ \App\Filament\Resources\TourDepartures\TourDepartureResource::getUrl('allocation', ['record' => $departure]) }}">← Araç dağılımına dön</a>
+        <a href="{{ route('panel.tours.show', $departure) }}">← Panele dön</a>
         <button type="button" onclick="window.print()">Yazdır / PDF kaydet</button>
     </div>
 

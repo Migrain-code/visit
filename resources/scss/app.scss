@@ -9,25 +9,22 @@
 
 @import 'variables';
 
-// Bootstrap 5 — yalnızca sitede kullanılan parçalar (daha küçük CSS)
+// Bootstrap 5 — yalnız sıfırlama, mobil menü (offcanvas) ve yardımcı sınıflar.
+// Düğmeler, form alanları ve kartlar tasarımın kendi bileşenleridir (_theme.scss).
 @import 'bootstrap/scss/functions';
 @import 'bootstrap/scss/variables';
 @import 'bootstrap/scss/variables-dark';
 @import 'bootstrap/scss/maps';
 @import 'bootstrap/scss/mixins';
 @import 'bootstrap/scss/utilities';
+
+// Yardımcı sınıfların yalnız şablonlarda kullanılanları üretilir (CSS'i küçük tutar).
+$utilities: map-get-multiple($utilities, ('display', 'margin-top', 'margin-bottom', 'gap', 'justify-content', 'color'));
 @import 'bootstrap/scss/root';
 @import 'bootstrap/scss/reboot';
-@import 'bootstrap/scss/type';
-@import 'bootstrap/scss/images';
 @import 'bootstrap/scss/containers';
-@import 'bootstrap/scss/grid';
-@import 'bootstrap/scss/forms';
-@import 'bootstrap/scss/buttons';
 @import 'bootstrap/scss/transitions';
-@import 'bootstrap/scss/alert';
 @import 'bootstrap/scss/close';
-@import 'bootstrap/scss/modal';
 @import 'bootstrap/scss/offcanvas';
 @import 'bootstrap/scss/helpers';
 @import 'bootstrap/scss/utilities/api';

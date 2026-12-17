@@ -1,82 +1,59 @@
 // ---------------------------------------------------------------
-// Tema değişkenleri (Bootstrap 5 override)
-// Palet: koyu lacivert zemin (üst bar, footer) + güneş sarısı vurgu (düğmeler,
-// marka) + gök mavisi ve turuncu rozetler. Mobil uygulama görünümü: beyaz kartlar,
-// yumuşak köşeler, tek sütun.
+// Tasarım değişkenleri (yeniden tasarım, Aralık 2026)
+// Lacivert metin ve kartlar, güneş sarısı ana düğme (üstünde lacivert yazı),
+// açık gri zemin, beyaz kartlar, yumuşak köşeler (14–32 px), dokunma alanı ≥ 44 px.
 // ---------------------------------------------------------------
-$ink:        #0d2544;   // lacivert: başlıklar, üst bar, footer
-$deep:       #081a33;   // daha koyu lacivert
-$brand:      #0d7de0;   // gök mavisi: linkler, rozetler
-$brand-dark: #0a63b5;
-$sun:        #ffc530;   // güneş sarısı: ana düğmeler, marka vurgusu
-$sun-dark:   #f0b200;
-$accent:     #ff6a1f;   // turuncu: "Popüler" rozeti
-$leaf:       #1fb57a;   // yeşil: "Ara" düğmesi, doğa rozeti
-$whatsapp:   #25d366;
-$whatsapp-dark: #1ebe5a;
-$slate:      #4a5d70;   // gövde metni
-$muted:      #7a8a9a;
-$mist:       #f2f6fb;   // sayfa zemini
-$line:       #dfe9f3;
+$ink:        #0d2544;   // lacivert: metin, koyu kartlar, ikincil düğme
+$ink-deep:   #091a30;
+$sun:        #ffc530;   // güneş sarısı: ana düğme (lacivert yazıyla)
+$sun-dark:   #f2b60f;
+$sun-soft:   #fff4d4;   // sarı zemin: fiyat çipi, ikon kutusu
+$sky-soft:   #e3f0fc;   // mavi zemin: ikon kutusu, "Yeni"
+$link:       #0a5fb0;
+$ground:     #f4f5f7;   // sayfa zemini
+$card:       #ffffff;
+$line:       #e8eaee;   // kart kenarı
+$line-2:     #e3e6eb;   // düğme kenarı
+$line-soft:  #edf0f3;   // ayraç, ilerleme çubuğu zemini
+$muted:      #5b6678;
+$body-text:  #3d4757;
+$body-text-2:#4a5566;
+$input-line: #dfe3e9;
+$input-bg:   #f8f9fb;
+$green:      #137a43;
+$green-soft: #e6f5ec;
+$green-dot:  #18a058;
+$orange:     #b4570a;
+$warn-soft:  #fff1d6;
+$danger:     #c0392b;
 
-$primary:   $brand;
+// Bootstrap (yalnız reboot, offcanvas ve yardımcı sınıflar kullanılır)
+$primary:   $ink;
 $secondary: $sun;
-$success:   #1f9d6b;
-$warning:   $sun;
-$danger:    #d64545;
 $dark:      $ink;
-$light:     $mist;
-$body-color: $slate;
-$body-bg:   $mist;
-
-$headings-color: $ink;
+$light:     $ground;
+$body-color: $ink;
+$body-bg:   $ground;
 $font-family-sans-serif: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 $headings-font-family: $font-family-sans-serif;
 $headings-font-weight: 800;
+$headings-color: $ink;
+$headings-line-height: 1.1;
+$headings-margin-bottom: 0;
+$paragraph-margin-bottom: 0;
 $font-size-base: 1rem;
-$line-height-base: 1.6;
-$h1-font-size: 2.1rem;
-$h2-font-size: 1.6rem;
-$h3-font-size: 1.2rem;
-$h4-font-size: 1.05rem;
-$headings-line-height: 1.15;
-
-$link-color: $brand;
+$line-height-base: 1.55;
+$link-color: $link;
 $link-hover-color: $ink;
 $link-decoration: none;
-
-$border-radius: .875rem;
-$border-radius-lg: 1.25rem;
-$border-radius-xl: 1.75rem;
-$btn-border-radius: 999px;
-$btn-border-radius-lg: 999px;
-$btn-border-radius-sm: 999px;
-$btn-padding-y: .7rem;
-$btn-padding-x: 1.35rem;
-$btn-font-weight: 700;
-$btn-font-size: .95rem;
-
-$input-border-color: #cfdcea;
-$input-border-radius: .85rem;
-$input-focus-border-color: $brand;
-$input-focus-box-shadow: 0 0 0 .2rem rgba($brand, .16);
-$input-padding-y: .75rem;
-$input-padding-x: 1rem;
-$form-select-border-radius: .85rem;
-$form-select-focus-border-color: $brand;
-$form-select-focus-box-shadow: $input-focus-box-shadow;
-$form-label-font-weight: 700;
-$form-label-color: $ink;
-$form-label-font-size: .88rem;
-$form-check-input-checked-bg-color: $brand;
-$form-check-input-checked-border-color: $brand;
-
-$modal-content-border-radius: 1.5rem;
-$modal-content-border-width: 0;
-$modal-header-padding: 1rem 1.25rem;
-$modal-inner-padding: 1.25rem;
-$offcanvas-horizontal-width: 320px;
-$offcanvas-bg-color: $ink;
-$offcanvas-color: #fff;
+$offcanvas-horizontal-width: 340px;
+$offcanvas-bg-color: $ground;
+$offcanvas-color: $ink;
+$offcanvas-padding-y: 0;
+$offcanvas-padding-x: 0;
 $enable-negative-margins: true;
 $enable-shadows: false;
+
+// Kırılım noktaları
+$bp-tablet: 768px;
+$bp-desktop: 992px;

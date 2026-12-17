@@ -4,18 +4,23 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreReservationRequest;
 use App\Mail\ReservationRequestReceived;
+use App\Models\ReferralLink;
 use App\Models\ReservationRequest;
 use App\Models\TourDeparture;
 use App\Services\Security\Recaptcha;
+use App\Support\Notifications\Notify;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\View\View;
 
 /**
- * İletişim sayfası ve formu. Form bir ÖN TALEPTİR: koltuk ayırmaz, panele
- * "İletişim Talepleri" olarak düşer; personel arayıp kaydı açar.
+ * İletişim sayfası, katılım formu ve ikisinin ortak gönderimi. Form bir ÖN TALEPTİR:
+ * koltuk ayırmaz, panele "İletişim Talepleri" olarak düşer; personel arayıp kaydı açar.
+ * Katılım formunda başvuran arkadaşlarını da ekler (companions); panelde "Gruba
+ * dönüştür" bu listeyle yolcu satırlarını doldurur.
  */
 class ContactController extends Controller
 {
@@ -32,29 +37,114 @@ class ContactController extends Controller
         ]);
     }
 
+    /**
+     * Katılım formu (tur sayfasındaki "Katılmak istiyorum"). Tur seçilmediyse liste gösterilir.
+     *
+     * `?ref=` personelin kayıt linkidir: turu linkin turu belirler, form linki taşır ve talep
+     * linkin sahibine atanır. Süresi dolan (ya da bilinmeyen) linkte form açılmaz; ziyaretçi
+     * oradan normal katılım formuna geçebilir.
+     */
+    public function join(Request $request): View|Response
+    {
+        $tours = app('site.tours');
+        $link = null;
+
+        if ($request->filled('ref')) {
+            $link = ReferralLink::query()->with(['departure', 'user'])->where('code', (string) $request->query('ref'))->first();
+            $tour = $link ? $tours->firstWhere('id', $link->tour_departure_id) : null;
+
+            if (! $link || ! $tour || ! $link->isActive()) {
+                return $this->expired($link?->departure ?? $tours->firstWhere('id', (int) $request->query('tur')));
+            }
+
+            $this->countClick($request, $link);
+        }
+
+        $selected = $link
+            ? $tours->firstWhere('id', $link->tour_departure_id)
+            : ($request->filled('tur') ? $tours->firstWhere('id', (int) $request->query('tur')) : null);
+
+        return view('join', [
+            'referral' => $link,
+            'selectedTour' => $selected,
+            'tours' => $tours->take(10)->values(),
+            'pickupPoints' => pickup_points(),
+            'metaTitle' => $selected ? 'Katılım formu · '.$selected->title : 'Katılım formu',
+            'metaDescription' => 'Turuna kaydol; arkadaşlarını aynı formda ekle, aynı araçta yolculuk edin.',
+            'canonical' => route('join'),
+            'robots' => $selected ? 'noindex, follow' : 'index, follow',
+            'bodyClass' => 'page-join',
+        ]);
+    }
+
+    /** Süresi dolan ya da bulunamayan kayıt linki: kısa açıklama + normal katılım formu. */
+    protected function expired(?TourDeparture $tour): Response
+    {
+        $bookable = $tour && TourDeparture::query()->bookable()->whereKey($tour->getKey())->exists();
+
+        return response()->view('referral-expired', [
+            'tour' => $bookable ? $tour : null,
+            'metaTitle' => 'Bağlantının süresi doldu',
+            'metaDescription' => 'Bu kayıt bağlantısının süresi doldu. Katılım formundan kaydını yine de gönderebilirsin.',
+            'canonical' => route('join'),
+            'robots' => 'noindex, follow',
+        ]);
+    }
+
+    /** Aynı tarayıcı linki tekrar açınca sayılmaz. */
+    protected function countClick(Request $request, ReferralLink $link): void
+    {
+        $key = 'referral_seen.'.$link->getKey();
+
+        if (! $request->session()->has($key)) {
+            $request->session()->put($key, true);
+            ReferralLink::query()->whereKey($link->getKey())->increment('clicks');
+        }
+    }
+
     public function store(StoreReservationRequest $request): RedirectResponse
     {
-        $data = $request->safe()->except(['kvkk', 'website', Recaptcha::FIELD]);
+        $data = $request->safe()->except(['kvkk', 'website', 'form', 'ref', Recaptcha::FIELD]);
+        $isJoin = $request->input('form') === 'join';
+        $link = $request->referralLink();
+
+        if ($link) {
+            // Kayıt linkinin turu değişmez; talep linkin sahibine atanır (durumu "Yeni" kalır).
+            $data = [
+                'tour_departure_id' => $link->tour_departure_id,
+                'referral_link_id' => $link->getKey(),
+                'referred_by' => $link->user_id,
+                'assigned_to' => $link->user_id,
+                'assigned_at' => now(),
+            ] + $data;
+        }
 
         $reservation = ReservationRequest::query()->create($data + [
             'kvkk_accepted' => true,
             'status' => ReservationRequest::STATUS_NEW,
-            'source' => 'contact',
+            'source' => $isJoin ? 'join' : 'contact',
             'page_url' => $this->safePageUrl($request->input('page_url')) ?? $this->safePageUrl($request->headers->get('referer')),
             'ip' => $request->ip(),
             'user_agent' => substr((string) $request->userAgent(), 0, 500),
         ]);
 
         $this->notify($reservation);
+        Notify::reservationRequested($reservation);
 
-        return redirect()->route('contact.thanks')->with('reservation_sent', true);
+        return redirect()->route('contact.thanks')
+            ->with('reservation_sent', true)
+            ->with('reservation_kind', $isJoin ? 'join' : 'contact');
     }
 
-    public function thanks(): View
+    public function thanks(Request $request): View
     {
+        $join = $request->session()->get('reservation_kind') === 'join';
+
         return view('thanks', [
-            'heading' => 'Mesajınız bize ulaştı',
-            'text' => 'En kısa sürede sizi arayacağız. Acele ediyorsanız WhatsApp\'tan da yazabilirsiniz.',
+            'heading' => $join ? 'Kaydın bize ulaştı' : 'Mesajınız bize ulaştı',
+            'text' => $join
+                ? 'Seni arayıp kaydını kesinleştireceğiz. Kalkıştan önce araç ve rehber bilgin telefonuna gelir.'
+                : 'En kısa sürede sizi arayacağız. Acele ediyorsanız WhatsApp\'tan da yazabilirsiniz.',
             'metaTitle' => 'Mesajınız Alındı',
             'metaDescription' => 'Talebiniz bize ulaştı. En kısa sürede sizinle iletişime geçeceğiz.',
             'canonical' => route('contact.thanks'),

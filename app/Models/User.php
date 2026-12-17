@@ -4,14 +4,12 @@ namespace App\Models;
 
 use App\Enums\Permission;
 use Database\Factories\UserFactory;
-use Filament\Models\Contracts\FilamentUser;
-use Filament\Models\Contracts\HasAvatar;
-use Filament\Panel;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use NotificationChannels\WebPush\HasPushSubscriptions;
 
 /**
  * Personel hesabı.
@@ -20,13 +18,13 @@ use Illuminate\Notifications\Notifiable;
  * yapar. Yetkisi olmayan bir hesap panele girer, yalnız rehberi olduğu turları ve
  * kendi kazancını görür.
  */
-class User extends Authenticatable implements FilamentUser, HasAvatar
+class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    use HasFactory, HasPushSubscriptions, Notifiable;
 
     protected $fillable = [
-        'name', 'email', 'password', 'is_super_admin', 'permissions',
+        'name', 'email', 'password', 'is_super_admin', 'permissions', 'notification_preferences',
         'title', 'phone', 'whatsapp', 'photo', 'bio',
         'is_active', 'show_on_site', 'sort_order',
     ];
@@ -45,20 +43,25 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
             'password' => 'hashed',
             'is_super_admin' => 'boolean',
             'permissions' => 'array',
+            'notification_preferences' => 'array',
             'is_active' => 'boolean',
             'show_on_site' => 'boolean',
         ];
     }
 
-    /** Pasife alınan personel panele giremez. */
-    public function canAccessPanel(Panel $panel): bool
+    protected static function booted(): void
     {
-        return (bool) $this->is_active;
-    }
+        // Hesabı kapatılan ya da silinen personelin telefonuna artık bildirim gitmez.
+        static::updated(function (self $user) {
+            if ($user->wasChanged('is_active') && ! $user->is_active) {
+                $user->pushSubscriptions()->delete();
+            }
+        });
 
-    public function getFilamentAvatarUrl(): ?string
-    {
-        return $this->photo ? media_url($this->photo) : null;
+        static::deleting(function (self $user) {
+            $user->pushSubscriptions()->delete();
+            $user->notifications()->delete();
+        });
     }
 
     // ---------- Yetkiler ----------
@@ -188,6 +191,27 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
         return $departure->vehicles()->where('guide_id', $this->getKey())->exists();
     }
 
+    /**
+     * Yönetici görünümü mü (Pano, Turlar, Kasa, Daha fazla)? Değilse personel görünümü
+     * (Ana sayfa, Gruplarım, Turum, Kazancım). Bütün yolcu verisini gören ya da talepleri,
+     * personeli, ayarları yöneten hesap yönetici görünümünü kullanır.
+     */
+    public function usesAdminPanel(): bool
+    {
+        return $this->seesPassengers() || $this->managesRequests() || $this->managesUsers()
+            || $this->managesSettings() || $this->managesVehicles();
+    }
+
+    // ---------- Bildirim tercihleri ----------
+
+    /** Bu bildirim türü telefona (push) gelsin mi? Varsayılan: evet. */
+    public function wantsPush(string $type): bool
+    {
+        $preferences = (array) $this->notification_preferences;
+
+        return ($preferences[$type] ?? true) !== false;
+    }
+
     // ---------- İlişkiler ----------
 
     public function assignedRequests(): HasMany
@@ -248,7 +272,7 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
         return collect(preg_split('/\s+/u', trim((string) $this->name)))
             ->filter()
             ->take(2)
-            ->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1), 'UTF-8'))
+            ->map(fn ($part) => \App\Support\TurkishText::upper(mb_substr($part, 0, 1)))
             ->implode('');
     }
 

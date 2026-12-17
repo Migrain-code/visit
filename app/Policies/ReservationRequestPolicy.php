@@ -41,6 +41,19 @@ class ReservationRequestPolicy
         return $user->isSuperAdmin();
     }
 
+    /**
+     * Talebi gruba dönüştürme: talepleri yöneten ya da talep kendisine atanmış
+     * ve yolcu kaydı yapabilen personel.
+     */
+    public function convert(User $user, ReservationRequest $request): bool
+    {
+        if (! $user->registersGroups()) {
+            return false;
+        }
+
+        return $user->managesRequests() || (int) $request->assigned_to === (int) $user->getKey();
+    }
+
     /** Talebi bir personele atama. */
     public function assign(User $user, ReservationRequest $request): bool
     {

@@ -41,7 +41,8 @@ class PermissionTest extends TestCase
 
     public function test_inactive_account_cannot_enter_the_panel(): void
     {
-        $this->actingAs($this->operations(['is_active' => false]))->get('/admin')->assertForbidden();
+        $this->actingAs($this->operations(['is_active' => false]))->get('/panel')->assertRedirect(route('panel.login'));
+        $this->assertGuest();
     }
 
     public function test_new_accounts_have_no_permissions(): void
@@ -66,12 +67,13 @@ class PermissionTest extends TestCase
         $this->assertTrue($this->admin()->isSuperAdmin());
     }
 
-    public function test_every_active_account_can_open_the_panel_and_the_tour_list(): void
+    public function test_every_active_account_can_open_the_panel_and_their_own_screens(): void
     {
         foreach ([$this->superAdmin(), $this->operations(), $this->registrar(), $this->guide()] as $user) {
-            $this->actingAs($user)->get('/admin')->assertOk();
-            $this->actingAs($user)->get('/admin/turlar')->assertOk();
-            $this->actingAs($user)->get('/admin/kazanclarim')->assertOk();
+            $this->actingAs($user)->get('/panel')->assertOk();
+            $this->actingAs($user)->get('/panel/gruplar')->assertOk();
+            $this->actingAs($user)->get('/panel/kazancim')->assertOk();
+            $this->actingAs($user)->get('/panel/hesabim')->assertOk();
         }
     }
 
@@ -85,19 +87,18 @@ class PermissionTest extends TestCase
     public static function pageMatrix(): array
     {
         $pages = [
-            '/admin/site-settings' => ['settings.manage'],
-            '/admin/system-commands' => ['settings.manage'],
-            '/admin/personel' => ['users.manage'],
-            '/admin/kasa' => ['reports.view'],
-            '/admin/komisyon-raporu' => ['reports.view'],
-            '/admin/arac-sihirbazi' => ['allocation.manage'],
-            '/admin/iletisim-talepleri' => ['requests.manage'],
-            '/admin/is-basvurulari' => ['requests.manage'],
-            '/admin/gruplar/create' => ['groups.create', 'groups.manage'],
-            '/admin/turlar/create' => ['tours.manage'],
-            '/admin/yolcular' => Permission::passengerAccess(),
-            '/admin/vehicles' => ['vehicles.manage', 'allocation.manage', 'reports.view'],
-            '/admin/arac-gecmisi' => ['vehicles.manage', 'allocation.manage', 'reports.view'],
+            '/panel/ayarlar' => ['settings.manage'],
+            '/panel/sistem' => ['settings.manage'],
+            '/panel/personel' => ['users.manage'],
+            '/panel/personel/yeni' => ['users.manage'],
+            '/panel/kasa' => ['reports.view'],
+            '/panel/komisyonlar' => ['reports.view'],
+            '/panel/talepler' => ['requests.manage'],
+            '/panel/basvurular' => ['requests.manage'],
+            '/panel/yolcu-ekle' => ['groups.create', 'groups.manage'],
+            '/panel/turlar/yeni' => ['tours.manage'],
+            '/panel/turlar' => Permission::passengerAccess(),
+            '/panel/filo' => ['vehicles.manage', 'allocation.manage', 'reports.view'],
         ];
 
         $rows = [];
@@ -214,8 +215,8 @@ class PermissionTest extends TestCase
 
         $this->actingAs($guide);
 
-        $this->get('/admin/turlar/'.$mine->id)->assertOk();
-        $this->get('/admin/turlar/'.$mine->id.'/arac-dagilimi')->assertOk();
+        $this->get('/panel/turlar/'.$mine->id)->assertOk();
+        $this->get('/panel/turlar/'.$mine->id.'/yoklama')->assertOk();
         $this->get(route('admin.manifest', $mine))->assertOk();
 
         /*
@@ -223,9 +224,10 @@ class PermissionTest extends TestCase
          * elenir, varlığı da sızmaz). Asıl güvence, yolcu verisinin yanıtta bulunmamasıdır.
          */
         foreach ([
-            '/admin/turlar/'.$theirs->id,
-            '/admin/turlar/'.$theirs->id.'/arac-dagilimi',
-            '/admin/gruplar/'.$theirGroup->id,
+            '/panel/turlar/'.$theirs->id,
+            '/panel/turlar/'.$theirs->id.'/araclar',
+            '/panel/turlar/'.$theirs->id.'/yoklama',
+            '/panel/gruplar/'.$theirGroup->id.'/duzenle',
             route('admin.manifest', $theirs),
         ] as $url) {
             $response = $this->get($url);
@@ -235,15 +237,16 @@ class PermissionTest extends TestCase
             $this->assertStringNotContainsString('Gizli Grup', $response->getContent(), $url);
         }
 
-        // Rehber düzenleme ekranını da açamaz.
-        $this->get('/admin/turlar/'.$mine->id.'/edit')->assertForbidden();
+        // Rehber düzenleme ve dağıtım ekranlarını da açamaz.
+        $this->get('/panel/turlar/'.$mine->id.'/duzenle')->assertForbidden();
+        $this->get('/panel/turlar/'.$mine->id.'/araclar')->assertForbidden();
     }
 
     public function test_manifest_requires_login_and_is_never_cached(): void
     {
         $departure = $this->departure();
 
-        $this->get(route('admin.manifest', $departure))->assertRedirect('/admin/login');
+        $this->get(route('admin.manifest', $departure))->assertRedirect(route('panel.login'));
 
         $response = $this->actingAs($this->operations())->get(route('admin.manifest', $departure));
 
@@ -279,21 +282,20 @@ class PermissionTest extends TestCase
 
         $this->actingAs($registrar);
 
-        $html = $this->get('/admin')->assertOk()->getContent();
-        foreach (['Tüm Turlar', 'Yolcular', 'Araç Geçmişi', '>Araçlar<'] as $label) {
-            $this->assertStringNotContainsString($label, $html, $label.' menüde görünmemeli');
+        $html = $this->get('/panel')->assertOk()->getContent();
+        foreach ([route('panel.tours'), route('panel.fleet'), route('panel.cash')] as $url) {
+            $this->assertStringNotContainsString('href="'.$url.'"', $html, $url.' menüde görünmemeli');
         }
-        $this->assertStringContainsString('Yolcu Ekle', $html);
+        $this->assertStringContainsString('href="'.route('panel.groups.create').'"', $html);
 
-        $this->get('/admin/gruplar')->assertOk()->assertDontSee('Gizli Yolcu');
-        $this->get('/admin/gruplar/create')->assertOk();
+        $this->get('/panel/gruplar')->assertOk()->assertDontSee('Gizli');
+        $this->get('/panel/yolcu-ekle')->assertOk();
         // Başkasının grubu sorgudan elenir (404) ya da ilke reddeder (403); ikisi de kabul.
-        $this->assertContains($this->get('/admin/gruplar/'.$others->id)->getStatusCode(), [403, 404]);
-        $this->assertContains($this->get('/admin/turlar/'.$departure->id)->getStatusCode(), [403, 404]);
-        $this->assertContains($this->get('/admin/turlar/'.$departure->id.'/arac-dagilimi')->getStatusCode(), [403, 404]);
-        $this->get('/admin/yolcular')->assertForbidden();
-        $this->get('/admin/vehicles')->assertForbidden();
-        $this->get('/admin/arac-gecmisi')->assertForbidden();
+        $this->assertContains($this->get('/panel/gruplar/'.$others->id.'/duzenle')->getStatusCode(), [403, 404]);
+        $this->assertContains($this->get('/panel/turlar/'.$departure->id)->getStatusCode(), [403, 404]);
+        $this->assertContains($this->get('/panel/turlar/'.$departure->id.'/araclar')->getStatusCode(), [403, 404]);
+        $this->get('/panel/turlar')->assertForbidden();
+        $this->get('/panel/filo')->assertForbidden();
         $this->get(route('admin.manifest', $departure))->assertForbidden();
     }
 
@@ -377,7 +379,18 @@ class PermissionTest extends TestCase
     public function test_only_super_admin_toggle_is_hidden_from_permission_managers(): void
     {
         $manager = $this->staff([Permission::UsersManage]);
+        $registrar = $this->registrar();
 
-        $this->actingAs($manager)->get('/admin/personel')->assertOk();
+        $this->actingAs($manager)->get('/panel/personel')->assertOk();
+        $this->get('/panel/personel/'.$registrar->id)->assertOk()->assertDontSee('aria-label="Süper yönetici"', false);
+
+        // İstekle gönderilse bile yetki yöneticisi kimseyi süper yönetici yapamaz.
+        \Livewire\Livewire::test(\App\Livewire\Panel\Staff\Form::class, ['user' => $registrar])
+            ->set('isSuperAdmin', true)
+            ->call('save');
+        $this->assertFalse($registrar->refresh()->isSuperAdmin());
+
+        $this->actingAs($this->superAdmin())->get('/panel/personel/'.$registrar->id)
+            ->assertOk()->assertSee('aria-label="Süper yönetici"', false);
     }
 }

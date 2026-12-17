@@ -22,11 +22,17 @@
     <meta property="og:locale" content="tr_TR">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="theme-color" content="#0d2544">
+    {{-- Uygulama olarak yükleme (PWA): Android "Uygulamayı yükle", iPhone "Ana Ekrana Ekle". --}}
+    <link rel="manifest" href="{{ route('site.manifest') }}">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="{{ \Illuminate\Support\Str::limit(site_name(), 14, '') }}">
     @if (setting('google_site_verification'))
         <meta name="google-site-verification" content="{{ setting('google_site_verification') }}">
     @endif
     <link rel="icon" href="{{ versioned_asset('images/brand/logo-mark.svg') }}" type="image/svg+xml">
-    <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
+    <link rel="apple-touch-icon" href="{{ versioned_asset('apple-touch-icon.png') }}">
     {{-- Yazı tipleri app.scss içinde, kendi sunucumuzdan: Google Fonts bağlantısı yok. --}}
     @vite(['resources/scss/app.scss', 'resources/js/app.js'])
     {{--
@@ -79,7 +85,6 @@
     </main>
 
     @include('partials.footer')
-    @include('partials.floating-cta')
     @stack('scripts')
 </body>
 </html>

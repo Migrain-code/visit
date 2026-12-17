@@ -15,6 +15,8 @@
                     'E-posta' => $reservation->email,
                     'Tur' => $reservation->tour_label,
                     'Kişi sayısı' => $reservation->people_count,
+                    'Biniş noktası' => $reservation->pickup_point,
+                    'Yanındakiler' => collect($reservation->people)->skip(1)->map(fn ($p) => trim($p['name'].' '.($p['phone'] ?? '')))->implode(', '),
                 ] as $label => $value)
                     @continue(blank($value))
                     <tr>

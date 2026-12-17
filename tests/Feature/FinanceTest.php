@@ -3,15 +3,11 @@
 namespace Tests\Feature;
 
 use App\Enums\Permission;
-use App\Filament\Pages\CashReport;
-use App\Filament\Pages\CommissionReport;
-use App\Filament\Pages\MyEarnings;
-use App\Filament\Resources\TourDepartures\Pages\ViewTourDeparture;
+use App\Livewire\Panel\Tours\Show as TourShow;
 use App\Models\TourCommission;
 use App\Models\TourDeparture;
 use App\Models\TourGroup;
 use App\Models\TourLedgerEntry;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\Concerns\CreatesStaff;
@@ -46,49 +42,76 @@ class FinanceTest extends TestCase
         return $group->refresh();
     }
 
+    /** Ayın belli bir günü (ay sınırına düşen tarihler testi oynatmasın). */
+    private function day(int $monthsBack, int $day): \Illuminate\Support\Carbon
+    {
+        return now()->startOfMonth()->subMonths($monthsBack)->addDays($day - 1)->setTime(8, 0);
+    }
+
     // ---------- Komisyon ----------
 
-    public function test_commission_action_writes_amounts_per_staff_and_apply_all_fills_everyone(): void
+    public function test_commission_sheet_writes_amounts_per_staff_and_apply_all_fills_everyone(): void
     {
         $this->actingAs($this->admin());
-        Filament::setCurrentPanel(Filament::getPanel('admin'));
 
         $tour = $this->tour();
         $ali = $this->staff([], ['name' => 'Ali Rehber']);
         $veli = $this->staff([], ['name' => 'Veli Şoför']);
         $ayse = $this->staff([], ['name' => 'Ayşe Organizasyon']);
 
-        // Tümüne 500, Ali'ye 750, Ayşe boş (komisyon yok).
-        Livewire::test(ViewTourDeparture::class, ['record' => $tour->id])
-            ->callAction('commission', data: [
-                'amounts' => [$ali->id => 750, $veli->id => 500, $ayse->id => null],
-            ])
-            ->assertHasNoActionErrors();
+        $page = Livewire::test(TourShow::class, ['tour' => $tour])->call('openCommission');
 
-        $this->assertSame([$ali->id => 750.0, $veli->id => 500.0], $tour->commissions()->pluck('amount', 'user_id')->map(fn ($a) => (float) $a)->all());
+        // "Tümüne uygula" her personelin kutusunu doldurur.
+        $page->set('commissionAll', '500')->call('applyCommissionToAll');
+        $this->assertSame(['500'], array_values(array_unique(array_map('strval', $page->get('commissions')))));
+
+        // Kutular tek tek de değişir: Ali 750, Veli 500, geri kalanlar boş (komisyon yok).
+        $page->set('commissions', array_map(fn () => null, $page->get('commissions')))
+            ->set('commissions.'.$ali->id, '750')
+            ->set('commissions.'.$veli->id, '500')
+            ->call('saveCommission')
+            ->assertHasNoErrors();
+
+        $this->assertSame([$ali->id => 750.0, $veli->id => 500.0], $tour->commissions()->orderBy('user_id')->pluck('amount', 'user_id')->map(fn ($a) => (float) $a)->all());
         $this->assertSame(1250.0, $tour->fresh()->commission_total);
 
-        // Tekrar açıp Veli'yi boşaltmak komisyonunu siler; Ali'ninki güncellenir.
-        Livewire::test(ViewTourDeparture::class, ['record' => $tour->id])
-            ->callAction('commission', data: ['amounts' => [$ali->id => 800, $veli->id => '', $ayse->id => 300]])
-            ->assertHasNoActionErrors();
+        // Tekrar açınca kayıtlı tutarlar gelir; Veli'yi boşaltmak komisyonunu siler, Ali'ninki güncellenir.
+        $page = Livewire::test(TourShow::class, ['tour' => $tour])->call('openCommission')
+            ->assertSet('commissions.'.$ali->id, '750');
+        $page->set('commissions.'.$ali->id, '800')
+            ->set('commissions.'.$veli->id, '')
+            ->set('commissions.'.$ayse->id, '300')
+            ->call('saveCommission')
+            ->assertHasNoErrors();
 
         $this->assertSame([$ali->id => 800.0, $ayse->id => 300.0], $tour->commissions()->orderBy('user_id')->pluck('amount', 'user_id')->map(fn ($a) => (float) $a)->all());
+
+        // Geçersiz tutar kaydedilmez.
+        Livewire::test(TourShow::class, ['tour' => $tour])->call('openCommission')
+            ->set('commissions.'.$ali->id, 'abc')
+            ->call('saveCommission')
+            ->assertHasErrors('commissions.'.$ali->id);
+        $this->assertSame(800.0, (float) $tour->commissions()->where('user_id', $ali->id)->value('amount'));
     }
 
     public function test_only_the_commission_permission_can_write_commissions(): void
     {
-        Filament::setCurrentPanel(Filament::getPanel('admin'));
         $tour = $this->tour();
         $staff = $this->staff([]);
 
         $this->actingAs($this->operations());
-        Livewire::test(ViewTourDeparture::class, ['record' => $tour->id])->assertActionHidden('commission');
+        Livewire::test(TourShow::class, ['tour' => $tour])
+            ->assertDontSee('wire:click="openCommission"', false)
+            ->call('openCommission')
+            ->assertForbidden();
 
         $this->actingAs($this->staff([Permission::CommissionsManage, Permission::ToursManage]));
-        Livewire::test(ViewTourDeparture::class, ['record' => $tour->id])
-            ->assertActionVisible('commission')
-            ->callAction('commission', data: ['amounts' => [$staff->id => 400]]);
+        Livewire::test(TourShow::class, ['tour' => $tour])
+            ->assertSee('wire:click="openCommission"', false)
+            ->call('openCommission')
+            ->set('commissions.'.$staff->id, '400')
+            ->call('saveCommission')
+            ->assertHasNoErrors();
 
         $this->assertSame(400.0, (float) $tour->commissions()->where('user_id', $staff->id)->value('amount'));
     }
@@ -98,57 +121,59 @@ class FinanceTest extends TestCase
         $me = $this->guide(['name' => 'Ben']);
         $other = $this->guide(['name' => 'Başkası']);
 
-        $a = $this->tour(['title' => 'Batum', 'starts_at' => now()->subDays(3)]);
-        $b = $this->tour(['title' => 'Uzungöl', 'starts_at' => now()->addDays(4)]);
+        $a = $this->tour(['title' => 'Batum', 'starts_at' => $this->day(0, 3)]);
+        $b = $this->tour(['title' => 'Uzungöl', 'starts_at' => $this->day(0, 12)]);
+        $old = $this->tour(['title' => 'Ayder', 'starts_at' => $this->day(1, 10)]);
 
         TourCommission::create(['tour_departure_id' => $a->id, 'user_id' => $me->id, 'amount' => 500]);
         TourCommission::create(['tour_departure_id' => $b->id, 'user_id' => $me->id, 'amount' => 350]);
+        TourCommission::create(['tour_departure_id' => $old->id, 'user_id' => $me->id, 'amount' => 120]);
         TourCommission::create(['tour_departure_id' => $a->id, 'user_id' => $other->id, 'amount' => 999]);
 
         $this->actingAs($me);
-        Filament::setCurrentPanel(Filament::getPanel('admin'));
 
-        $html = $this->get('/admin/kazanclarim')->assertOk()->getContent();
-
+        // Bu ay: iki tur, 850 ₺. Başkasının komisyonu hiç görünmez.
+        $html = $this->get(route('panel.earnings'))->assertOk()->getContent();
         $this->assertStringContainsString('850 ₺', $html);
         $this->assertStringContainsString('Batum', $html);
         $this->assertStringContainsString('Uzungöl', $html);
+        $this->assertStringNotContainsString('Ayder', $html, 'geçen ayın turu bu ayda görünmez');
         $this->assertStringNotContainsString('999', $html, 'başkasının komisyonu görünmemeli');
 
-        Livewire::test(MyEarnings::class)->assertCanSeeTableRecords($me->commissions)->assertCanNotSeeTableRecords($other->commissions);
-
-        // Panoda da kendi kazancı görünür.
-        $this->get('/admin')->assertOk()->assertSee('Kazancım')->assertSee('850 ₺');
+        $html = $this->get(route('panel.earnings', ['donem' => 'tumu']))->assertOk()->getContent();
+        $this->assertStringContainsString('970 ₺', $html);
+        $this->assertStringContainsString('Ayder', $html);
+        $this->assertStringNotContainsString('999', $html);
     }
 
     public function test_commission_report_sums_by_tour_and_staff_with_filters(): void
     {
         $ali = $this->guide(['name' => 'Ali Rehber']);
         $veli = $this->guide(['name' => 'Veli Şoför']);
-        $batum = $this->tour(['title' => 'Batum', 'starts_at' => now()->subDays(20)]);
-        $uzungol = $this->tour(['title' => 'Uzungöl', 'starts_at' => now()->subDays(2)]);
+        $batum = $this->tour(['title' => 'Batum', 'starts_at' => $this->day(1, 10)]);
+        $uzungol = $this->tour(['title' => 'Uzungöl', 'starts_at' => $this->day(0, 5)]);
 
         TourCommission::create(['tour_departure_id' => $batum->id, 'user_id' => $ali->id, 'amount' => 500]);
         TourCommission::create(['tour_departure_id' => $batum->id, 'user_id' => $veli->id, 'amount' => 700]);
         TourCommission::create(['tour_departure_id' => $uzungol->id, 'user_id' => $ali->id, 'amount' => 400]);
 
         $this->actingAs($this->staff([Permission::ReportsView]));
-        Filament::setCurrentPanel(Filament::getPanel('admin'));
 
-        $html = $this->get('/admin/komisyon-raporu')->assertOk()->getContent();
+        $html = $this->get(route('panel.commissions', ['donem' => 'tumu']))->assertOk()->getContent();
         $this->assertStringContainsString('1.600 ₺', $html);
         $this->assertStringContainsString('Ali Rehber', $html);
+        $this->assertStringContainsString('Veli Şoför', $html);
 
-        Livewire::test(CommissionReport::class)
-            ->filterTable('user_id', $ali->id)
-            ->assertCanSeeTableRecords(TourCommission::where('user_id', $ali->id)->get())
-            ->assertCanNotSeeTableRecords(TourCommission::where('user_id', $veli->id)->get())
-            ->assertSee('900 ₺');
+        // Kişiye göre: yalnız Ali'nin iki komisyonu.
+        $html = $this->get(route('panel.commissions', ['donem' => 'tumu', 'kisi' => $ali->id, 'gorunum' => 'tur']))->assertOk()->getContent();
+        $this->assertStringContainsString('900 ₺', $html);
+        $this->assertStringNotContainsString('1.600 ₺', $html);
+        $this->assertStringNotContainsString('Veli Şoför · ', $html);
 
-        Livewire::test(CommissionReport::class)
-            ->filterTable('dates', ['from' => now()->subDays(5)->toDateString(), 'until' => null])
-            ->assertCanSeeTableRecords(TourCommission::where('tour_departure_id', $uzungol->id)->get())
-            ->assertCanNotSeeTableRecords(TourCommission::where('tour_departure_id', $batum->id)->get());
+        // Döneme göre: bu ay yalnız Uzungöl.
+        $html = $this->get(route('panel.commissions', ['donem' => 'bu', 'gorunum' => 'tur']))->assertOk()->getContent();
+        $this->assertStringContainsString('Uzungöl', $html);
+        $this->assertStringNotContainsString('Batum', $html);
     }
 
     // ---------- Kasa ----------
@@ -181,81 +206,81 @@ class FinanceTest extends TestCase
         $this->assertSame(4500.0, $tour->fresh()->net);
     }
 
-    public function test_ledger_action_adds_extra_income_and_expense(): void
+    public function test_ledger_sheet_adds_extra_income_and_expense(): void
     {
         $this->actingAs($this->staff([Permission::ReportsView, Permission::ToursManage]));
-        Filament::setCurrentPanel(Filament::getPanel('admin'));
 
         $tour = $this->tour();
 
-        Livewire::test(ViewTourDeparture::class, ['record' => $tour->id])
-            ->callAction('ledger', data: ['type' => 'expense', 'title' => 'Müze girişi', 'amount' => 1250.5, 'entry_date' => now()->toDateString()])
-            ->assertHasNoActionErrors()
-            ->callAction('ledger', data: ['type' => 'income', 'title' => 'Sponsor', 'amount' => 500])
-            ->assertHasNoActionErrors();
+        Livewire::test(TourShow::class, ['tour' => $tour])
+            ->call('openLedger', 'expense')
+            ->set('ledgerTitle', 'Müze girişi')
+            ->set('ledgerAmount', '1.250,50')
+            ->call('saveLedger')
+            ->assertHasNoErrors()
+            ->call('openLedger', 'income')
+            ->set('ledgerTitle', 'Sponsor')
+            ->set('ledgerAmount', '500')
+            ->set('ledgerDate', '')
+            ->call('saveLedger')
+            ->assertHasNoErrors()
+            ->call('openLedger', 'expense')
+            ->set('ledgerTitle', 'Tutarsız')
+            ->call('saveLedger')
+            ->assertHasErrors('ledgerAmount');
 
         $this->assertSame(1250.5, $tour->fresh()->extra_expense);
         $this->assertSame(500.0, $tour->fresh()->extra_income);
         $this->assertNotNull(TourLedgerEntry::where('title', 'Sponsor')->value('entry_date'), 'tarih boşsa bugün yazılır');
+        $this->assertNull(TourLedgerEntry::where('title', 'Tutarsız')->first());
 
         // Rapor yetkisi olmayan kasa hareketi göremez / ekleyemez.
         $this->actingAs($this->operations());
-        Livewire::test(ViewTourDeparture::class, ['record' => $tour->id])->assertActionHidden('ledger');
+        Livewire::test(TourShow::class, ['tour' => $tour])->call('openLedger', 'expense')->assertForbidden();
     }
 
-    public function test_cash_report_lists_tours_with_totals_and_filters(): void
+    public function test_cash_report_lists_tours_with_totals_by_month(): void
     {
-        $profitable = $this->tour(['title' => 'Kârlı Tur', 'price' => 1000, 'starts_at' => now()->subDays(10)]);
+        $profitable = $this->tour(['title' => 'Kârlı Tur', 'price' => 1000, 'starts_at' => $this->day(1, 10)]);
         $this->passengers($profitable, 30);
         $profitable->vehicles()->create(['name' => 'Otobüs', 'seat_count' => 46, 'cost' => 10000]);
 
-        $loss = $this->tour(['title' => 'Zararlı Tur', 'price' => 500, 'starts_at' => now()->subDays(3)]);
+        $loss = $this->tour(['title' => 'Zararlı Tur', 'price' => 500, 'starts_at' => $this->day(0, 3)]);
         $this->passengers($loss, 4);
         $loss->vehicles()->create(['name' => 'Minibüs', 'seat_count' => 19, 'cost' => 5000]);
-        $staff = $this->guide();
-        TourCommission::create(['tour_departure_id' => $loss->id, 'user_id' => $staff->id, 'amount' => 300]);
+        TourCommission::create(['tour_departure_id' => $loss->id, 'user_id' => $this->guide()->id, 'amount' => 300]);
 
         $this->actingAs($this->staff([Permission::ReportsView]));
-        Filament::setCurrentPanel(Filament::getPanel('admin'));
 
-        $html = $this->get('/admin/kasa')->assertOk()->getContent();
+        $html = $this->get(route('panel.cash', ['donem' => 'tumu']))->assertOk()->getContent();
         $this->assertStringContainsString('Kârlı Tur', $html);
-        $this->assertStringContainsString('20.000 ₺', $html);   // 30 × 1000 − 10000
-        $this->assertStringContainsString('-3.300 ₺', $html);   // 4 × 500 − 5000 − 300
+        $this->assertStringContainsString('Zararlı Tur', $html);
+        // Tur başına kalan tabloda ₺ işaretsiz yazılır; zarar eksiyle.
+        $this->assertStringContainsString('>20.000</td>', $html);   // 30 × 1000 − 10000
+        $this->assertStringContainsString('>-3.300</td>', $html);   // 4 × 500 − 5000 − 300
 
-        Livewire::test(CashReport::class)
-            ->assertCanSeeTableRecords([$profitable, $loss])
-            ->filterTable('staff', $staff->id)
-            ->assertCanSeeTableRecords([$loss])
-            ->assertCanNotSeeTableRecords([$profitable]);
+        // Ay seçimi turun kalkış tarihine göredir.
+        $html = $this->get(route('panel.cash', ['donem' => 'bu']))->assertOk()->getContent();
+        $this->assertStringContainsString('Zararlı Tur', $html);
+        $this->assertStringNotContainsString('Kârlı Tur', $html);
 
-        Livewire::test(CashReport::class)
-            ->filterTable('net', ['min' => 0, 'max' => null])
-            ->assertCanSeeTableRecords([$profitable])
-            ->assertCanNotSeeTableRecords([$loss]);
-
-        Livewire::test(CashReport::class)
-            ->filterTable('dates', ['from' => now()->subDays(5)->toDateString(), 'until' => now()->toDateString()])
-            ->assertCanSeeTableRecords([$loss])
-            ->assertCanNotSeeTableRecords([$profitable]);
-
-        Livewire::test(CashReport::class)
-            ->sortTable('net', 'desc')
-            ->assertCanSeeTableRecords([$profitable, $loss], inOrder: true);
+        $html = $this->get(route('panel.cash', ['donem' => 'onceki']))->assertOk()->getContent();
+        $this->assertStringContainsString('Kârlı Tur', $html);
+        $this->assertStringNotContainsString('Zararlı Tur', $html);
     }
 
     public function test_reports_need_the_reports_permission(): void
     {
         $this->actingAs($this->operations());
 
-        $this->get('/admin/kasa')->assertForbidden();
-        $this->get('/admin/komisyon-raporu')->assertForbidden();
+        $this->get(route('panel.cash'))->assertForbidden();
+        $this->get(route('panel.commissions'))->assertForbidden();
 
-        // Tur özetindeki kasa kutusu da gizlidir.
+        // Tur ekranındaki kasa sekmesi de gizlidir.
         $tour = $this->tour();
-        $this->get('/admin/turlar/'.$tour->id)->assertOk()->assertDontSee('Kasaya kalan');
+        $this->get(route('panel.tours.show', $tour))->assertOk()->assertDontSee("setTab('kasa')", false);
 
         $this->actingAs($this->staff([Permission::ReportsView, Permission::ToursManage]));
-        $this->get('/admin/turlar/'.$tour->id)->assertOk()->assertSee('Kasaya kalan');
+        $this->get(route('panel.tours.show', $tour))->assertOk()->assertSee("setTab('kasa')", false);
     }
 }

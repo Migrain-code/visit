@@ -202,3 +202,18 @@ if (! function_exists('seo_title')) {
         return Str::contains($title, $site) ? $title : $title.' | '.$site;
     }
 }
+
+if (! function_exists('pickup_points')) {
+    /**
+     * Yolcuların binebileceği noktalar (Site Ayarları → Operasyon, her satır bir nokta).
+     * Sitedeki katılım formu ve paneldeki "Yolcu ekle" aynı listeyi kullanır.
+     *
+     * @return array<int, string>
+     */
+    function pickup_points(): array
+    {
+        $raw = (string) setting('pickup_points', "Zihni Derin Yerleşkesi\nRize Merkez\nÇayeli\nPazar\nArdeşen");
+
+        return array_values(array_unique(array_filter(array_map('trim', preg_split('/\R/u', $raw) ?: []))));
+    }
+}

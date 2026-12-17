@@ -7,8 +7,8 @@ use App\Models\User;
 /**
  * Personel yönetimi "personel ve yetki" yetkisine bağlıdır.
  *
- * Herkes KENDİ profilini düzenleyebilir (telefon, fotoğraf) — bu Filament'in
- * profil ekranından yapılır. Yetki ve süper yönetici alanları yalnız yöneticide.
+ * Herkes KENDİ profilini düzenleyebilir (telefon, fotoğraf) — bu panelin "Hesabım"
+ * ekranından yapılır. Yetki ve süper yönetici alanları yalnız yöneticide.
  */
 class UserPolicy
 {

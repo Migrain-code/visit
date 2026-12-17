@@ -10,10 +10,11 @@
     "license": "MIT",
     "require": {
         "php": "^8.2",
-        "filament/filament": "^5.8",
         "google/auth": "^1.54",
+        "laravel-notification-channels/webpush": "^13.0",
         "laravel/framework": "^12.0",
-        "laravel/tinker": "^2.10.1"
+        "laravel/tinker": "^2.10.1",
+        "livewire/livewire": "^4.4.5"
     },
     "require-dev": {
         "fakerphp/faker": "^1.23",
@@ -58,8 +59,7 @@
         ],
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
-            "@php artisan package:discover --ansi",
-            "@php artisan filament:upgrade"
+            "@php artisan package:discover --ansi"
         ],
         "post-update-cmd": [
             "@php artisan vendor:publish --tag=laravel-assets --ansi --force"

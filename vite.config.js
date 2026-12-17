@@ -1,6 +1,5 @@
 import { defineConfig } from 'vite';
 import laravel from 'laravel-vite-plugin';
-import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
     plugins: [
@@ -11,17 +10,12 @@ export default defineConfig({
                 // engellemeyen biçimde yüklenir (layouts/app.blade.php).
                 'resources/scss/icons.scss',
                 'resources/js/app.js',
-                'resources/css/filament/admin/theme.css',
+                // Panel (/panel): kendi tasarımı, Bootstrap kullanmaz.
+                'resources/scss/panel.scss',
+                'resources/js/panel.js',
             ],
             refresh: true,
         }),
-        /*
-         * Tailwind YALNIZ yönetim paneli teması için gerekli
-         * (resources/css/filament/admin/theme.css). Sitenin ön yüzü Bootstrap 5
-         * kullanır ve resources/scss/app.scss bu eklentiden etkilenmez; çünkü
-         * içinde "@import 'tailwindcss'" yoktur.
-         */
-        tailwindcss(),
     ],
     css: {
         preprocessorOptions: {

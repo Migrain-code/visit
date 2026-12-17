@@ -1,53 +1,58 @@
 @extends('layouts.app')
 
 @section('content')
-    <div class="container app-shell">
+    <div class="wrap narrow">
         <section class="page-head">
+            <span class="eyebrow">BİZE ULAŞ</span>
             <h1>İletişim</h1>
-            <p>Turlara katılmak, bilgi almak ya da soru sormak için bize yazın. Aynı gün içinde dönüş yapıyoruz.</p>
+            <p>Turlara katılmak, bilgi almak ya da soru sormak için yaz. Aynı gün içinde dönüş yapıyoruz.</p>
         </section>
 
-        <section class="contact-grid">
-            @if (site_phone())
-                <a class="contact-tile" href="{{ phone_href() }}">
-                    <span class="tile-icon"><i class="fa-solid fa-phone"></i></span>
-                    <span><strong>Ara</strong><small>{{ site_phone() }}</small></span>
-                </a>
-            @endif
-            @if (whatsapp_number())
-                <a class="contact-tile" href="{{ whatsapp_url() }}" target="_blank" rel="noopener">
-                    <span class="tile-icon is-wa"><i class="fa-brands fa-whatsapp"></i></span>
-                    <span><strong>WhatsApp</strong><small>Hemen yaz</small></span>
-                </a>
-            @endif
-            @if (instagram_url())
-                <a class="contact-tile" href="{{ instagram_url() }}" target="_blank" rel="noopener">
-                    <span class="tile-icon is-ig"><i class="fa-brands fa-instagram"></i></span>
-                    <span><strong>Instagram</strong><small>{{ instagram_handle() }}</small></span>
-                </a>
-            @endif
-            @if (setting('email'))
-                <a class="contact-tile" href="mailto:{{ setting('email') }}">
-                    <span class="tile-icon"><i class="fa-regular fa-envelope"></i></span>
-                    <span><strong>E-posta</strong><!--email_off--><small>{{ setting('email') }}</small><!--/email_off--></span>
-                </a>
-            @endif
-        </section>
+        @if (site_phone() || whatsapp_number() || instagram_url() || setting('email'))
+            <section class="channel-grid" aria-label="Doğrudan ulaşın">
+                @if (site_phone())
+                    <a class="channel" href="{{ phone_href() }}">
+                        <span class="channel-icon">@include('partials.icon', ['name' => 'phone'])</span>
+                        <span class="channel-text"><strong>Ara</strong><small>{{ site_phone() }}</small></span>
+                    </a>
+                @endif
+                @if (whatsapp_number())
+                    <a class="channel" href="{{ whatsapp_url() }}" target="_blank" rel="noopener">
+                        <span class="channel-icon is-green">@include('partials.icon', ['name' => 'whatsapp'])</span>
+                        <span class="channel-text"><strong>WhatsApp</strong><small>Hemen yaz</small></span>
+                    </a>
+                @endif
+                @if (instagram_url())
+                    <a class="channel" href="{{ instagram_url() }}" target="_blank" rel="noopener">
+                        <span class="channel-icon is-dark">@include('partials.icon', ['name' => 'instagram'])</span>
+                        <span class="channel-text"><strong>Instagram</strong><small>{{ instagram_handle() }}</small></span>
+                    </a>
+                @endif
+                @if (setting('email'))
+                    <a class="channel" href="mailto:{{ setting('email') }}">
+                        <span class="channel-icon is-sky">@include('partials.icon', ['name' => 'mail'])</span>
+                        <span class="channel-text"><strong>E-posta</strong><!--email_off--><small>{{ setting('email') }}</small><!--/email_off--></span>
+                    </a>
+                @endif
+            </section>
+        @endif
 
-        <section class="section-block">
-            <div class="section-head">
-                <h2><i class="fa-regular fa-paper-plane"></i>Bize Yazın</h2>
-            </div>
+        <a class="row-card join-hint" href="{{ route('join', array_filter(['tur' => $selectedTour?->id])) }}">
+            <span class="row-icon is-sun">@include('partials.icon', ['name' => 'users', 'size' => 22])</span>
+            <span class="row-text"><strong>Arkadaşlarınla mı geliyorsun?</strong><small>Katılım formunda hepinizi tek seferde kaydet; aynı araçta oturursunuz.</small></span>
+            @include('partials.icon', ['name' => 'chevron-right', 'size' => 18, 'stroke' => 2, 'class' => 'row-chevron'])
+        </a>
+
+        <section class="form-section">
+            <h2 class="form-title is-lg">Bize yaz</h2>
             @include('partials.contact-form', ['selectedTour' => $selectedTour ?? null])
         </section>
 
         @if (setting('address') || setting('map_embed'))
-            <section class="section-block">
-                <div class="section-head">
-                    <h2><i class="fa-solid fa-location-dot"></i>Neredeyiz?</h2>
-                </div>
+            <section class="form-section">
+                <h2 class="form-title">Neredeyiz?</h2>
                 @if (setting('address'))
-                    <p class="mb-3">{{ setting('address') }}</p>
+                    <p class="form-lead">{{ setting('address') }}</p>
                 @endif
                 @if (setting('map_embed'))
                     <div class="map-embed">{!! setting('map_embed') !!}</div>

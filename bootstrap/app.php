@@ -11,8 +11,14 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        // Yönetici paneline ait korumalı dosya rotaları için giriş sayfasına yönlendir.
-        $middleware->redirectGuestsTo(fn () => route('filament.admin.auth.login'));
+        // Giriş gerektiren sayfalar yeni panelin giriş ekranına yönlenir; girişli kullanıcı
+        // giriş sayfasını açarsa panele döner.
+        $middleware->redirectGuestsTo(fn () => route('panel.login'));
+        $middleware->redirectUsersTo(fn () => route('panel.home'));
+
+        $middleware->alias([
+            'panel.access' => \App\Http\Middleware\EnsurePanelAccess::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

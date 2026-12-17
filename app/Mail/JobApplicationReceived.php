@@ -28,7 +28,7 @@ class JobApplicationReceived extends Mailable
             view: 'emails.job-application',
             with: [
                 'application' => $this->application,
-                'adminUrl' => url('/admin/is-basvurulari'),
+                'adminUrl' => route('panel.applications'),
             ],
         );
     }

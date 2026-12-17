@@ -1,42 +1,79 @@
 # RTEÜ Geziyor
 
-Rize çıkışlı öğrenci turları için tek sayfalık web sitesi ve telefondan kullanılan operasyon paneli.
+Rize çıkışlı öğrenci turları için web sitesi ve telefondan kullanılan ekip paneli. İkisi de tarayıcıdan
+telefona **uygulama olarak eklenebilir** (PWA). Panel, kuyrukla çalışan **anlık bildirim** (Web Push) gönderir.
 
 ## Site
 
-- **Ana sayfa:** üst görsel, haftalık tur kartları (tıklayınca detay + "Katılmak İstiyorum"), öne çıkanlar, Instagram bandı.
-- **İletişim (`/iletisim`):** form → panelde "İletişim Talepleri". Kart üzerinden gelindiğinde tur seçili gelir.
-- **İş Başvurusu (`/is-basvurusu`):** form + özgeçmiş (PDF/Word) → panelde "İş Başvuruları".
+- **Ana sayfa (`/`):** üst görsel ve "Öne çıkan tur" kartı (panelde sabitlenen tur: büyük görsel de onun kapağı olur; yoksa ayarlardaki üst görsel ve sıradaki tur), en çok 10 tur kartı, nasıl katılırım, Instagram bandı.
+- **Tur sayfası (`/tur/{id}-{ad}`):** kapak + galeri görselleri üstte kayar (telefonda parmakla, masaüstünde oklarla), program, dahil olanlar/olmayanlar, buluşma yeri, "Katıl".
+- **Katılım formu (`/katil?tur=ID`):** başvuran + yanında getirdiği arkadaşlar + biniş noktası → panelde "Talepler".
+- **İletişim (`/iletisim`)**, **Ekibe katıl (`/is-basvurusu`)**: form + özgeçmiş → panelde "İş başvuruları".
 
-Turların sırası, fiyatı, görseli ve metinleri panelden yönetilir; site başka içerik taşımaz.
+## Panel (`/panel`, giriş `/giris`)
 
-## Panel (`/admin`)
+Telefonda alt sekme çubuğu, masaüstünde yan menü. Herkes yalnız yetkisi olan ekranları görür.
 
-Telefonda alt sekme çubuğu vardır ve "ana ekrana ekle" ile uygulama gibi açılır.
-
-| Menü | Ne yapar |
+| Ekran | Ne yapar |
 | --- | --- |
-| **Tüm Turlar** | Tarihli tur kayıtları. Sıralama düğmesiyle sitedeki sıra değişir. Tur özetinde "Komisyon ekle", "Kasa hareketi", "Yolcu listesi". |
-| **Yolcu Ekle** | Turu seç, yolcuları alt alta gir (ad, soyad, TC, telefon, nereden binecek, cinsiyet, not), kaydet → "Grup 1", "Grup 2"… |
-| **Gruplar / Yolcular** | Kayıtlı gruplar ve yolcu arama. |
-| **Araç Liste Sihirbazı** | Turu seç → araçları ekle (plaka, şoför, ücret, rehber, not) → kaydet → "Grupları yerleştir". Boş koltuk özeti. |
-| **Araçlar / Araç Geçmişi** | Filo ve hangi aracın hangi tura gittiği. |
-| **İletişim Talepleri / İş Başvuruları** | Siteden gelenler; durum ve personel ataması. |
-| **Personel** | Hesaplar ve yetki kutuları. Yetkisiz hesap yalnız rehberi olduğu turları ve kendi kazancını görür. |
-| **Kazançlarım** | Personelin kendi komisyonları. |
-| **Kasa** | Tur başına gelir (yolcu × fiyat + ekstra), gider (araç + komisyon + ekstra) ve kalan; tarih/tur/personel/kazanç filtreleri. |
-| **Komisyon Raporu** | Toplam ödenen, tura ve personele göre. |
-| **Site Ayarları / Sistem Komutları** | Marka, iletişim, Instagram, hero metinleri; sunucu komutları. |
+| **Pano** | "Seni bekleyenler" (araçsız yolcu, aşılan kontenjan, yeni talep/başvuru, girilmemiş komisyon), ayın kasası, turlar, son kayıtlar. Personelde "Merhaba" ekranı + rehberi olduğu tur. |
+| **Turlar** | Yaklaşan / geçmiş / iptal; "Sitedeki sıra" ile ana sayfa sırası; 📌 ile bir turu ana sayfada **öne çıkar** (aynı anda bir tur, listede en üstte). Tur sayfası: özet, gruplar, kasa; komisyon ve gelir/gider girişi; sitede göster/gizle; iptal. Yeni tur / düzenle formu (program, dahil olanlar, kapak görseli + en çok 30 galeri görseli: sırala, kapak yap, kaldır). |
+| **Araçlar** (tur içinde) | Filodan araç ekle (plaka, şoför, ücret, rehber), "Otomatik yerleştir", "Baştan dağıt", "Geri al", grubu başka araca taşı. |
+| **Yoklama / Turum** | Rehber kendi aracındaki yolcuları "bindi" diye işaretler; tur rehberi ve yöneticiler hepsini görür. |
+| **Yolcu ekle** | Turu seç, yolcu kartlarını gir → grup olur. Talepten açılınca ("Gruba dönüştür") başvuran ve arkadaşları hazır gelir. |
+| **Gruplar** | Arama (ad, telefon, TC, grup), tur filtresi, açılır kart (Ara · Düzenle · Ödeme al). Kayıt personeli yalnız kendi girdiklerini görür. |
+| **Talepler** | Yeni / Arandı / Kayıt oldu; Ara · WhatsApp'tan yaz · **Gruba dönüştür**; personele ata (bildirim gider), not. |
+| **İş başvuruları** | Durum, not, özgeçmiş indirme. |
+| **Kasa / Komisyonlar / Kazancım** | Ay ay gelir-gider-kalan; personele ve tura göre komisyon; herkesin kendi kazancı. |
+| **Linklerim / Kayıt linkleri** (`/panel/linkler`) | Her personel kayda açık bir tur için kendi kayıt linkini oluşturur (`/katil?tur=9&ref=ahmet12345678`), kopyalar, WhatsApp'tan paylaşır; kaç kez açıldığını, gelen talebi, kayıtlı ve ödemesi tamamlanan yolcuyu, kazandığı link komisyonunu görür. Süper yönetici herkesin linkini görür. Linkten gelen talep linkin sahibine atanır; grubun ödemesi tamamlanınca turdaki "Link komisyonu (kişi başı)" × yolcu kadar komisyon ona kendiliğinden yazılır. Link süresi Site ayarları → Operasyon'da (yalnız süper yönetici); süresi dolan link "Bu bağlantının süresi doldu" sayfası açar, oradan normal katılım formuna geçilir. |
+| **Personel** | Hazır roller (Rehber · Kayıt personeli · Operasyon · Yönetici) + tek tek yetki anahtarları; hesabı kapat/aç. |
+| **Araç filosu / Site ayarları** | Kalıcı araç listesi ve her aracın **geçmişi** (gittiği turlar, yolcu/koltuk, ücret); marka, iletişim, ana sayfa metinleri, biniş noktaları, KVKK, SEO. |
+| **Sistem komutları** (`/panel/sistem`) | Cron ve kuyruk durumu, cron satırları, sunucudaki kod sürümü; onaylı komutlar (veritabanını güncelle, önbellekler, hatırlatmalar, test verisini temizle…) ve son çalıştırmaların çıktısı. |
+| **Bildirimler / Hesabım** | Bildirim listesi; bu cihazda bildirimi aç, türlere göre kapat, ana ekrana ekle, parola. |
+
+Eski Filament paneli kaldırıldı. `/admin` adresleri yeni panele yönlenir (`/admin/login` → `/giris`); telefona eskiden
+eklenen panel simgesi de `/panel`'i açar.
 
 **Kural:** bir grup asla iki araca bölünmez; araç taşmaz. Kalkışa 48 saat kala bekleyen gruplar otomatik yerleşir.
+
+## Bildirimler
+
+Her bildirim panelin Bildirimler listesine yazılır; kişi bu cihazda bildirimi açtıysa telefona da gider.
+Gönderim **kuyrukla** yapılır (`jobs` tablosu): zamanlayıcı her dakika `queue:work --stop-when-empty` çalıştırır.
+Kilit ekranındaki metin kişisel veri içermez; ad gibi ayrıntılar yalnız panelde görünür.
+Herkes Hesabım'dan türleri tek tek kapatabilir.
+
+| Bildirim | Kime | Ne zaman |
+| --- | --- | --- |
+| Yeni katılım talebi | Talepleri yöneten | Siteden katılım/iletişim formu gelince |
+| Yeni iş başvurusu | Talepleri yöneten | Ekibe katıl formu gelince |
+| Talep bana atandı | Atanan personel | Talepler → Personele ata; kayıt linkinden talep gelince linkin sahibine ("Linkinden yeni kayıt geldi") |
+| Rehber olarak atandım | Rehber | Turda ya da araçta rehber seçilince |
+| Kalkıştan önceki akşam hatırlatma | Tur ve araç rehberleri | Her akşam 20:00, ertesi gün kalkan tur varsa |
+| Kalkış yaklaşırken araçsız yolcu | Araç atayan | Kalkışa 48 saat kala yerleşemeyen grup varsa |
+| Grup araca sığmadı | Araç atayan | Grup büyüyüp aracına sığmayınca |
+| Girdiğim gruplar araca yerleşti | Grubu giren personel | Yerleştirmeden sonra, tek özet |
+| Tur doldu / kontenjan aşıldı | Turları yöneten | Kayıtla koltuk bitince ya da aşılınca |
+| Bana komisyon yazıldı | Personel | Tur sayfasında komisyon girilince; linkten gelen grubun ödemesi tamamlanınca |
+| 24 saattir aranmamış talep | Talepleri yöneten (+ atanan) | 09:00–21:00 saat başı, talep başına bir kez |
+| Yeni grup kaydı | Grupları yöneten (giren hariç) | Panelde grup kaydedilince |
+| Ödemesi eksik grup | Grupları yöneten + grubu giren | Kalkışa 3 gün kala her sabah 10:00 |
+| Günlük özet | Raporları gören (yönetici) | Her sabah 08:30; söylenecek bir şey yoksa gitmez |
+
+Zamanlanmış hatırlatmalar elle de çalıştırılabilir: `tours:remind-guides`, `requests:remind-overdue`,
+`groups:remind-unpaid`, `reports:daily-summary` (`--force` aynı gün yeniden gönderir). Panelde
+Sistem komutları'nda da var.
+
+iPhone'da bildirim için site önce Safari'den **Ana Ekrana Ekle** ile eklenmeli (iOS 16.4+).
 
 ## Kurulum (yerel)
 
 ```bash
 composer install && npm install
 cp .env.example .env && php artisan key:generate   # DB: visit_tur
+php artisan webpush:vapid                           # bildirim anahtarları .env'e yazılır
 php artisan migrate && php artisan db:seed
-php artisan storage:link && php artisan filament:upgrade
+php artisan storage:link
 npm run build
 php artisan serve --port=8010
 ```
@@ -45,6 +82,8 @@ Yönetici: `admin@example.com` / `password` (yalnız yerelde). Testler: `php ven
 
 ## Canlı (cPanel, terminalsiz)
 
-Kod GitHub'dan "Update from Remote" ile çekilir; `vendor/` elle yüklenir; `public/build` depoya dahildir.
-`.env`'de `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL`, DB, `ADMIN_EMAIL`/`ADMIN_PASSWORD`, `MAIL_*`.
-Cron satırlarını panelde Sistem Komutları sayfası verir (`schedule:run` ve kuyruk işçisi, her dakika).
+Kod GitHub'dan "Update from Remote" ile çekilir; `vendor/` elle yüklenir (yeni paket:
+`laravel-notification-channels/webpush`); `public/build` depoya dahildir.
+`.env`'de `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL` (https'li gerçek adres), DB, `ADMIN_EMAIL`/`ADMIN_PASSWORD`,
+`MAIL_*` ve `VAPID_SUBJECT` / `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY`.
+Cron satırını eski paneldeki Sistem Komutları sayfası verir (`schedule:run`, her dakika). Kuyruk bu zamanlayıcının içinde çalışır.

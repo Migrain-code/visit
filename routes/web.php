@@ -4,17 +4,27 @@ use App\Http\Controllers\ContactController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\JobApplicationController;
 use App\Http\Controllers\ManifestController;
+use App\Http\Controllers\TourController;
 use App\Models\JobApplication;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 
 /*
 |--------------------------------------------------------------------------
-| Site: tek sayfa + iletişim + iş başvurusu
+| Site: ana sayfa, tur sayfası, katılım formu, iletişim, iş başvurusu
 |--------------------------------------------------------------------------
 */
 
 Route::get('/', HomeController::class)->name('home');
+
+// Tur sayfası: /tur/12-batum. Kısa ya da eski adres doğru adrese kalıcı yönlenir.
+Route::get('/tur/{tour}-{slug}', [TourController::class, 'show'])
+    ->where(['tour' => '[0-9]+', 'slug' => '[A-Za-z0-9\-]*'])
+    ->name('tours.show');
+Route::get('/tur/{tour}', [TourController::class, 'redirect'])->whereNumber('tour')->name('tours.short');
+
+// Katılım formu: seçilen turun yanına arkadaşlar eklenir; talep panele "İletişim Talebi" olarak düşer.
+Route::get('/katil', [ContactController::class, 'join'])->name('join');
 
 Route::get('/iletisim', [ContactController::class, 'index'])->name('contact');
 Route::post('/iletisim', [ContactController::class, 'store'])->middleware('throttle:reservation')->name('contact.store');
@@ -28,13 +38,14 @@ Route::get('/is-basvurusu/tesekkurler', [JobApplicationController::class, 'thank
 Route::redirect('/rezervasyon', '/iletisim', 301);
 
 Route::get('/sitemap.xml', function () {
-    $urls = [route('home'), route('contact'), route('jobs.create')];
+    $tours = app('site.tours')->take(10)->map(fn ($tour) => $tour->public_url)->all();
+    $urls = [route('home'), ...$tours, route('join'), route('contact'), route('jobs.create')];
 
     return response()->view('sitemap', ['urls' => $urls], 200, ['Content-Type' => 'application/xml; charset=UTF-8']);
 })->name('sitemap');
 
 Route::get('/robots.txt', function () {
-    $lines = ['User-agent: *', 'Allow: /', 'Disallow: /admin', 'Disallow: /admin-files/', '', 'Sitemap: '.route('sitemap'), ''];
+    $lines = ['User-agent: *', 'Allow: /', 'Disallow: /admin', 'Disallow: /admin-files/', 'Disallow: /panel', 'Disallow: /giris', '', 'Sitemap: '.route('sitemap'), ''];
 
     return response(implode("\n", $lines), 200, ['Content-Type' => 'text/plain; charset=UTF-8']);
 })->name('robots');
@@ -61,20 +72,13 @@ Route::get('/admin-files/is-basvurusu/{application}/cv', function (JobApplicatio
     return Storage::disk('local')->download($application->cv_path, 'cv-'.\Illuminate\Support\Str::slug($application->name).'.'.pathinfo($application->cv_path, PATHINFO_EXTENSION));
 })->whereNumber('application')->middleware(['auth', 'cache.headers:no_store,private'])->name('admin.job-application.cv');
 
-// PWA manifesti: panel telefonda "ana ekrana ekle" ile uygulama gibi açılır.
-Route::get('/admin/manifest.webmanifest', function () {
-    return response()->json([
-        'name' => site_name().' Yönetim',
-        'short_name' => \Illuminate\Support\Str::limit(site_name(), 12, ''),
-        'start_url' => '/admin',
-        'scope' => '/admin',
-        'display' => 'standalone',
-        'background_color' => '#0d2544',
-        'theme_color' => '#0d2544',
-        'lang' => 'tr',
-        'icons' => [
-            ['src' => asset('images/brand/icon-512.png'), 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any'],
-            ['src' => asset('images/brand/icon-512.png'), 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'],
-        ],
-    ], 200, ['Content-Type' => 'application/manifest+json']);
-})->name('admin.pwa-manifest');
+// Eski /admin paneli kaldırıldı. Telefona eskiden eklenen uygulama bilgisi yeni panele
+// açılır; yer imlerindeki eski adresler de yeni panele (girişsizse girişe) düşer.
+Route::get('/admin/manifest.webmanifest', [\App\Http\Controllers\PwaController::class, 'panel'])->name('admin.pwa-manifest');
+Route::redirect('/admin/login', '/giris');
+Route::get('/admin/{any?}', fn () => redirect()->route('panel.home'))->where('any', '.*')->name('admin.legacy');
+
+// Site uygulama bilgisi (PWA): ana sayfa telefona "uygulama" olarak eklenebilir.
+Route::get('/manifest.webmanifest', [\App\Http\Controllers\PwaController::class, 'site'])->name('site.manifest');
+
+require __DIR__.'/panel.php';

@@ -1,0 +1,895 @@
+// =============================================================================
+// RTEÜ Geziyor PANEL (/panel) — telefon öncelikli, kendi tasarım dili.
+// Tasarım: artifact tuvali (personel / yönetici sayfaları). Bootstrap ve Tailwind YOK.
+// Renkler: lacivert #0d2544 · güneş sarısı #ffc530 · zemin #f4f5f7 · kart #fff
+// =============================================================================
+@import '@fontsource/plus-jakarta-sans/400';
+@import '@fontsource/plus-jakarta-sans/500';
+@import '@fontsource/plus-jakarta-sans/600';
+@import '@fontsource/plus-jakarta-sans/700';
+@import '@fontsource/plus-jakarta-sans/800';
+
+$navy: #0d2544;
+$sun: #ffc530;
+$ground: #f4f5f7;
+$line: #e8eaee;
+$line-2: #e3e6eb;
+$line-soft: #edf0f3;
+$muted: #5b6678;
+$body: #3d4757;
+$link: #0a5fb0;
+$ok: #137a43;
+$ok-bg: #e6f5ec;
+$ok-bright: #18a058;
+$warn: #8a4b00;
+$warn-bg: #fff1d6;
+$warn-line: #f2d9a6;
+$orange: #b4570a;
+$info: #0a5fb0;
+$info-bg: #e3f0fc;
+$danger: #c0392b;
+$danger-bg: #fdecea;
+$red: #e0452b;
+
+$tabs-h: 84px;
+$desk: 1024px;
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+body.p-body {
+    margin: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+    background: $ground;
+    color: $navy;
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    font-size: 15px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+    overflow-x: hidden;
+}
+
+a { color: $link; text-decoration: none; }
+a:hover { color: $navy; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: .55; }
+img { max-width: 100%; display: block; }
+h1, h2, h3, h4, p { margin: 0; }
+svg { flex-shrink: 0; }
+[x-cloak] { display: none !important; }
+.p-hidden { display: none !important; }
+.p-ico { display: block; }
+
+:focus-visible { outline: 3px solid rgba($info, .45); outline-offset: 2px; border-radius: 8px; }
+
+.p-skip {
+    position: absolute; left: -9999px; top: 8px; z-index: 100;
+    padding: 10px 14px; border-radius: 12px; background: $navy; color: #fff; font-weight: 700;
+    &:focus { left: 8px; }
+}
+
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+// ---------------------------------------------------------------- iskelet
+.p-app { min-height: 100vh; }
+
+.p-main {
+    width: 100%;
+    max-width: 560px;
+    margin: 0 auto;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: calc(#{$tabs-h} + 28px + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+}
+
+.has-sticky .p-main { padding-bottom: calc(120px + env(safe-area-inset-bottom)); }
+
+// Masaüstü: solda yan menü, içerik genişler.
+.p-side { display: none; }
+
+// Giriş yapmamış kullanıcı (giriş ekranı): yan menü yok, sayfa tam genişlik.
+.p-app.is-guest .p-main { max-width: none; padding: 0; margin: 0; }
+
+@media (min-width: $desk) {
+    .p-app.has-side { display: grid; grid-template-columns: 260px minmax(0, 1fr); }
+    .p-app.has-side .p-main { max-width: 1120px; padding: 12px 32px 64px; margin: 0; }
+    .has-sticky .p-app.has-side .p-main { padding-bottom: 140px; }
+    .p-tabs { display: none !important; }
+
+    .p-side {
+        display: flex; flex-direction: column; gap: 18px;
+        position: sticky; top: 0; height: 100vh; overflow-y: auto;
+        padding: 22px 16px; background: #fff; border-right: 1px solid $line;
+        // Menü uzayınca öğeler ezilmesin (düğme yüksekliği korunur); menü kendi içinde kayar.
+        > * { flex-shrink: 0; }
+    }
+}
+
+.p-side__brand {
+    display: flex; align-items: center; gap: 10px; padding: 0 6px; color: $navy;
+    strong { display: block; font-size: 15px; font-weight: 800; letter-spacing: .02em; }
+    em { font-style: normal; color: #d9a100; }
+    small { display: block; font-size: 12px; color: $muted; font-weight: 600; }
+}
+.p-side__cta { height: 54px; min-height: 54px; border-radius: 16px; font-size: 15px; }
+.p-side__nav { display: flex; flex-direction: column; gap: 2px; }
+.p-side__label { margin: 14px 10px 6px; font-size: 11px; font-weight: 700; letter-spacing: .12em; color: $muted; text-transform: uppercase; }
+.p-side__link {
+    display: flex; align-items: center; gap: 12px; height: 42px; padding: 0 12px; border-radius: 12px;
+    color: $body; font-weight: 600; font-size: 14px;
+    &:hover { background: $ground; color: $navy; }
+    &.is-active { background: $navy; color: #fff; .p-ico { color: $sun; } }
+}
+.p-side__foot { margin-top: auto; display: flex; align-items: center; gap: 8px; padding-top: 14px; border-top: 1px solid $line-soft; }
+.p-side__me {
+    flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; color: $navy;
+    strong { display: block; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    small { display: block; font-size: 12px; color: $muted; }
+    > span:last-child { min-width: 0; }
+}
+
+// ---------------------------------------------------------------- alt sekme çubuğu
+.p-tabs {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+    height: calc(#{$tabs-h} + max(0px, env(safe-area-inset-bottom) - 14px));
+    padding: 8px 6px max(22px, env(safe-area-inset-bottom));
+    background: #fff; border-top: 1px solid $line-2;
+    display: grid; grid-template-columns: repeat(var(--tabs, 5), minmax(0, 1fr)); align-items: center;
+}
+.p-tab {
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    font-size: 11px; font-weight: 600; color: $muted; min-height: 48px; justify-content: center;
+    &.is-active { color: $navy; font-weight: 800; }
+    &:hover { color: $navy; }
+}
+.p-tab--plus {
+    span {
+        width: 54px; height: 54px; border-radius: 18px; background: $navy; color: $sun;
+        display: flex; align-items: center; justify-content: center; margin-top: -18px;
+        box-shadow: 0 6px 16px rgba($navy, .25);
+    }
+}
+
+// ---------------------------------------------------------------- başlıklar
+.p-top {
+    display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    padding: 18px 20px 8px;
+}
+.p-top__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.p-top__sub { font-size: 13px; color: $muted; font-weight: 600; }
+.p-top__title { font-size: 24px; font-weight: 800; letter-spacing: -.01em; line-height: 1.2; }
+.p-top__actions { display: flex; gap: 8px; flex-shrink: 0; }
+
+.p-head {
+    display: flex; align-items: center; gap: 12px; padding: 14px 16px;
+    &__text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+    &__title { font-size: 18px; font-weight: 800; line-height: 1.25; }
+    &__sub { font-size: 12px; color: $muted; font-weight: 600; }
+}
+
+@media (min-width: $desk) {
+    .p-top { padding: 22px 4px 10px; }
+    .p-top__title { font-size: 28px; }
+    .p-head { padding: 18px 4px 10px; }
+}
+
+// ---------------------------------------------------------------- düğmeler
+.p-iconbtn {
+    position: relative; width: 44px; height: 44px; border-radius: 14px; flex-shrink: 0;
+    background: #fff; border: 1px solid $line-2; color: $navy;
+    display: inline-flex; align-items: center; justify-content: center;
+    &:hover { color: $navy; border-color: #cfd5dd; }
+    &--dark { background: $navy; border-color: $navy; color: $sun; &:hover { color: $sun; } }
+    &--glass { background: rgba(255, 255, 255, .12); border-color: transparent; color: #fff; &:hover { color: #fff; } }
+    &--white { background: rgba(255, 255, 255, .94); border-color: transparent; }
+    &--sm { width: 36px; height: 36px; border-radius: 11px; border: 0; background: $ground; color: $muted; }
+}
+.p-dot { position: absolute; top: 10px; right: 11px; width: 8px; height: 8px; border-radius: 50%; background: $red; border: 2px solid #fff; }
+
+.p-avatar {
+    width: 44px; height: 44px; border-radius: 14px; flex-shrink: 0;
+    background: $navy; color: $sun; font-weight: 800; font-size: 14px;
+    display: inline-flex; align-items: center; justify-content: center;
+    &--sm { width: 36px; height: 36px; border-radius: 12px; font-size: 13px; }
+    &--sun { background: $sun; color: $navy; }
+    &--soft { background: $line-soft; color: $navy; }
+    &--xs { width: 32px; height: 32px; border-radius: 10px; font-size: 12px; }
+}
+
+.p-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    height: 54px; padding: 0 18px; border-radius: 16px; border: 0;
+    font-weight: 800; font-size: 15px; line-height: 1; text-align: center; white-space: nowrap;
+    background: $navy; color: #fff;
+    transition: transform .08s ease, background-color .15s ease;
+    &:hover { color: #fff; background: #13325c; }
+    &:active { transform: scale(.985); }
+    &--block { display: flex; width: 100%; }
+    &--sun { background: $sun; color: $navy; &:hover { background: #ffcf54; color: $navy; } }
+    &--white { background: #fff; color: $navy; border: 1px solid $line-2; &:hover { background: #fff; color: $navy; border-color: #cfd5dd; } }
+    &--ghost { background: $ground; color: $navy; &:hover { background: $line-soft; color: $navy; } }
+    &--ok { background: $ok-bg; color: $ok; &:hover { background: #d7efe0; color: $ok; } }
+    &--okfill { background: $ok-bright; color: #fff; &:hover { background: #128c4c; color: #fff; } }
+    &--danger { background: #fff; color: $danger; border: 1px solid #f3c9c3; &:hover { background: $danger-bg; color: $danger; } }
+    &--dashed { background: transparent; color: $navy; border: 1.5px dashed #b9c1cc; border-radius: 18px; font-weight: 700; &:hover { background: #fff; color: $navy; } }
+    &--sm { height: 44px; border-radius: 12px; font-size: 13px; font-weight: 700; padding: 0 12px; }
+    &--md { height: 50px; border-radius: 14px; }
+    &[disabled], &.is-busy { opacity: .6; pointer-events: none; }
+}
+.p-btnrow { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 8px; }
+
+.p-link { font-size: 13px; font-weight: 700; color: $link; background: none; border: 0; padding: 0; }
+
+// ---------------------------------------------------------------- bölümler
+.p-section { padding: 24px 16px 0; display: flex; flex-direction: column; gap: 12px; }
+.p-section--tight { padding-top: 12px; }
+.p-section--flush { padding-left: 0; padding-right: 0; }
+.p-eyebrow { margin: 0 4px; font-size: 13px; font-weight: 700; letter-spacing: .12em; color: $muted; text-transform: uppercase; }
+.p-sechead {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 0 4px;
+    h2 { font-size: 18px; font-weight: 800; }
+    span, a { font-size: 13px; font-weight: 700; }
+    span { color: $muted; font-weight: 600; }
+}
+
+@media (min-width: $desk) {
+    .p-section { padding-left: 4px; padding-right: 4px; }
+    .p-cols { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 0 24px; align-items: start; }
+    .p-cols > * { min-width: 0; }
+}
+
+// ---------------------------------------------------------------- kartlar
+.p-card {
+    background: #fff; border-radius: 22px; border: 1px solid $line; padding: 16px;
+    display: flex; flex-direction: column; gap: 12px;
+    &--pad { padding: 18px; }
+    &--flat { padding: 0; gap: 0; overflow: hidden; }
+    &--focus { border: 1.5px solid $navy; }
+    &--navy { background: $navy; border-color: $navy; color: #fff; border-radius: 24px; padding: 20px; gap: 18px; }
+    &--sun { background: $sun; border-color: $sun; color: $navy; border-radius: 24px; }
+    &--warn { background: $warn-bg; border-color: $warn-line; color: $warn; }
+}
+.p-card__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.p-card__title { font-size: 17px; font-weight: 800; line-height: 1.25; }
+.p-card__sub { font-size: 13px; color: $muted; }
+.p-card--navy .p-card__sub { color: rgba(255, 255, 255, .74); }
+.p-card__foot { border-top: 1px solid $line-soft; padding: 12px 16px 16px; }
+.p-card__body { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+
+.p-cta {
+    display: flex; align-items: center; gap: 16px; padding: 20px; border-radius: 24px;
+    background: $sun; color: $navy;
+    &:hover { color: $navy; background: #ffcb45; }
+    &__icon { width: 52px; height: 52px; border-radius: 16px; background: $navy; color: $sun; display: flex; align-items: center; justify-content: center; }
+    &__text { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+    &__title { font-size: 18px; font-weight: 800; }
+    &__sub { font-size: 13px; line-height: 1.4; color: #3a3220; }
+}
+
+// Lacivert kart içindeki küçük kutucuklar
+.p-glass {
+    background: rgba(255, 255, 255, .08); border-radius: 14px; padding: 12px;
+    display: flex; flex-direction: column; gap: 3px; min-width: 0;
+    span:first-child { font-size: 11px; color: rgba(255, 255, 255, .66); font-weight: 600; }
+    strong { font-size: 16px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+.p-grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.p-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.p-grid2--tight { gap: 8px; }
+.p-grid4 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 720px) { .p-grid4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+.p-stat {
+    background: #fff; border-radius: 20px; padding: 16px; border: 1px solid $line; color: $navy;
+    display: flex; flex-direction: column; gap: 6px; min-width: 0;
+    &:hover { color: $navy; }
+    &__label { font-size: 12px; color: $muted; font-weight: 600; }
+    &__value { font-size: 26px; font-weight: 800; letter-spacing: -.02em; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; small { font-size: 14px; color: $muted; font-weight: 600; letter-spacing: 0; } }
+    &__note { font-size: 12px; color: $muted; &.is-ok { color: $ok; font-weight: 700; } &.is-warn { color: $orange; font-weight: 700; } }
+}
+
+// Liste kartı: satırlar arası ince çizgi
+.p-list {
+    background: #fff; border-radius: 22px; border: 1px solid $line; padding: 4px 16px;
+    &__row {
+        display: flex; align-items: center; gap: 12px; padding: 14px 0; color: $navy; min-width: 0;
+        & + & { border-top: 1px solid $line-soft; }
+        &:hover { color: $navy; }
+    }
+    &__main { flex: 1; display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+    &__line { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+    &__title { font-size: 15px; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    &__meta { font-size: 12px; color: $muted; }
+    &__chev { color: $muted; }
+}
+
+// Tek satırlık kart (grup, talep...)
+.p-row {
+    display: flex; align-items: center; gap: 12px; background: #fff; border-radius: 18px; padding: 14px;
+    border: 1px solid $line; color: $navy; width: 100%; text-align: left; min-width: 0;
+    &:hover { color: $navy; border-color: #d4dae2; }
+    &__main { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    &__title { font-size: 15px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    &__meta { font-size: 12px; color: $muted; &.is-ok { color: $ok; font-weight: 600; } &.is-warn { color: $warn; font-weight: 600; } }
+}
+button.p-row { font: inherit; }
+
+.p-num {
+    width: 40px; height: 40px; border-radius: 12px; flex-shrink: 0;
+    background: $info-bg; color: $info; font-weight: 800; font-size: 14px;
+    display: inline-flex; align-items: center; justify-content: center;
+    &--sm { width: 28px; height: 28px; border-radius: 9px; font-size: 13px; }
+    &--navy { background: $navy; color: $sun; }
+    &--sun { background: $sun; color: $navy; }
+    &--soft { background: $line-soft; color: $navy; }
+}
+
+// ---------------------------------------------------------------- etiketler
+.p-tag {
+    display: inline-flex; align-items: center; gap: 5px; padding: 6px 9px; border-radius: 8px;
+    font-size: 12px; font-weight: 700; line-height: 1.1; white-space: nowrap; flex-shrink: 0;
+    background: $ground; color: $navy;
+    &--ok { background: $ok-bg; color: $ok; }
+    &--warn { background: $warn-bg; color: $warn; }
+    &--info { background: $info-bg; color: $info; }
+    &--danger { background: $danger-bg; color: $danger; }
+    &--sun { background: $sun; color: $navy; }
+    &--navy { background: $navy; color: #fff; }
+    &--soft { background: $line-soft; color: $muted; }
+    &--chip { padding: 6px 10px; border-radius: 9px; }
+}
+.p-pill {
+    display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px; border-radius: 999px;
+    background: $sun; color: $navy; font-size: 12px; font-weight: 800; white-space: nowrap; flex-shrink: 0;
+    &--glass { background: rgba(255, 255, 255, .14); color: #fff; }
+    &--ok { background: $ok-bg; color: $ok; }
+    &--soft { background: $ground; color: $muted; }
+}
+.p-tags { display: flex; gap: 8px; flex-wrap: wrap; }
+
+// ---------------------------------------------------------------- doluluk çubuğu
+.p-bar {
+    height: 5px; border-radius: 99px; background: $line-soft; overflow: hidden;
+    > span { display: block; height: 100%; border-radius: 99px; background: $navy; }
+    &--lg { height: 8px; }
+    &--ok > span { background: $ok-bright; }
+    &--warn > span { background: #f0a020; }
+    &--danger > span { background: $red; }
+    &--sun > span { background: $sun; }
+    &--glass { background: rgba(255, 255, 255, .14); }
+}
+
+// ---------------------------------------------------------------- yatay seçiciler
+.p-scroller {
+    display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 0 16px 4px;
+    margin: 0;
+    &::-webkit-scrollbar { display: none; }
+    &--inset { padding: 0 0 2px; }
+}
+@media (min-width: $desk) { .p-scroller { padding-left: 4px; padding-right: 4px; flex-wrap: wrap; } }
+
+.p-chip {
+    flex: 0 0 auto; height: 38px; padding: 0 14px; border-radius: 12px; border: 1px solid $line-2;
+    background: #fff; color: $navy; font-size: 13px; font-weight: 600; white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 6px;
+    &:hover { color: $navy; border-color: #cfd5dd; }
+    &.is-active { background: $navy; border-color: $navy; color: #fff; font-weight: 700; }
+}
+
+.p-pick {
+    flex: 0 0 auto; min-width: 132px; max-width: 220px; padding: 12px 14px; border-radius: 16px;
+    border: 1.5px solid $line-2; background: #fff; color: $navy; text-align: left;
+    display: flex; flex-direction: column; gap: 4px;
+    &__name { font-size: 15px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    &__date { font-size: 12px; font-weight: 600; opacity: .8; }
+    &__left { font-size: 12px; font-weight: 700; opacity: .9; }
+    &.is-active { background: $navy; border-color: $navy; color: #fff; }
+    &.is-full { opacity: .55; }
+}
+
+// Segment (Kadın/Erkek, Özet/Gruplar...)
+.p-seg {
+    display: flex; padding: 3px; border-radius: 13px; background: $line-soft; min-height: 48px;
+    button, a {
+        flex: 1; border: 0; border-radius: 10px; background: transparent; font-size: 14px; font-weight: 600;
+        color: $muted; display: flex; align-items: center; justify-content: center; padding: 0 8px; min-width: 0;
+        white-space: nowrap;
+        &.is-on { background: #fff; color: $navy; font-weight: 700; box-shadow: 0 1px 2px rgba($navy, .12); }
+    }
+    &--sm { min-height: 42px; button, a { font-size: 13px; } }
+    &--light { background: #fff; border: 1px solid $line-2; button, a { &.is-on { background: $navy; color: #fff; box-shadow: none; } } }
+}
+
+// ---------------------------------------------------------------- uyarı kutuları
+.p-note {
+    display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 14px;
+    background: $info-bg; color: #0a4f93; font-size: 13px; line-height: 1.45; font-weight: 600;
+    .p-ico { margin-top: 1px; }
+    &--warn { background: $warn-bg; color: $warn; }
+    &--ok { background: $ok-bg; color: $ok; }
+    &--danger { background: $danger-bg; color: $danger; }
+    &--muted { background: #fff; border: 1px solid $line; color: $muted; font-weight: 500; }
+    > div, > span { flex: 1; min-width: 0; }
+    strong { font-weight: 800; }
+}
+
+// ---------------------------------------------------------------- form
+.p-form { display: flex; flex-direction: column; gap: 12px; }
+.p-field {
+    display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 700; color: $navy; min-width: 0;
+    > span:first-child { display: flex; justify-content: space-between; gap: 8px; }
+    small { font-weight: 500; color: $muted; font-size: 12px; }
+}
+.p-input {
+    width: 100%; height: 48px; border-radius: 13px; border: 1.5px solid #dfe3e9; padding: 0 13px;
+    font: inherit; font-size: 15px; font-weight: 500; color: $navy; background: #f8f9fb;
+    -webkit-appearance: none; appearance: none; min-width: 0;
+    &::placeholder { color: #98a1ae; }
+    &:focus { outline: none; border-color: $navy; background: #fff; box-shadow: 0 0 0 3px rgba($navy, .08); }
+    &.is-invalid { border-color: $red; background: #fff8f7; }
+    &[readonly] { background: $ground; color: $muted; }
+}
+// iPhone, 16px'ten küçük yazılı kutuya dokununca sayfayı yakınlaştırır.
+@media (max-width: #{$desk - 1px}) { .p-input { font-size: 16px; } }
+textarea.p-input { height: auto; min-height: 92px; padding: 12px 13px; line-height: 1.45; resize: vertical; }
+select.p-input {
+    padding-right: 38px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235b6678' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 13px center;
+}
+.p-input--search { padding-left: 42px; background: #fff; border-width: 1px; border-color: $line-2; height: 48px; border-radius: 14px; }
+.p-searchbox { position: relative; display: flex; .p-ico { position: absolute; left: 14px; top: 14px; color: $muted; pointer-events: none; } }
+.p-error { font-size: 12px; font-weight: 600; color: $danger; }
+.p-help { font-size: 12px; font-weight: 500; color: $muted; line-height: 1.4; }
+.p-input-suffix { position: relative; .p-input { padding-right: 40px; } > span { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); color: $muted; font-weight: 700; font-size: 14px; pointer-events: none; } }
+
+.p-checkline {
+    display: flex; align-items: flex-start; gap: 10px; font-size: 14px; font-weight: 600; color: $navy; cursor: pointer;
+    input { width: 20px; height: 20px; margin: 1px 0 0; accent-color: $navy; flex-shrink: 0; }
+}
+
+// Anahtar (aç/kapa)
+.p-switch {
+    position: relative; display: inline-flex; flex-shrink: 0; width: 50px; height: 30px; cursor: pointer;
+    input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+    span { position: absolute; inset: 0; border-radius: 999px; background: #d5dae1; transition: background .15s ease; pointer-events: none; }
+    span::after { content: ''; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba($navy, .25); transition: transform .15s ease; }
+    input:checked + span { background: $ok-bright; }
+    input:checked + span::after { transform: translateX(20px); }
+    input:focus-visible + span { outline: 3px solid rgba($info, .45); outline-offset: 2px; }
+    input:disabled + span { opacity: .5; }
+}
+.p-toggle-row {
+    display: flex; align-items: center; gap: 12px; padding: 14px 0;
+    & + & { border-top: 1px solid $line-soft; }
+    &__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    &__title { font-size: 15px; font-weight: 700; }
+    &__sub { font-size: 12px; color: $muted; line-height: 1.4; }
+}
+
+// ---------------------------------------------------------------- yapışkan alt çubuk (formlar)
+.p-sticky {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 45;
+    padding: 14px 16px calc(14px + max(12px, env(safe-area-inset-bottom)));
+    background: rgba(255, 255, 255, .96); border-top: 1px solid $line-2;
+    -webkit-backdrop-filter: saturate(1.4) blur(10px); backdrop-filter: saturate(1.4) blur(10px);
+    &__inner { max-width: 560px; margin: 0 auto; display: flex; align-items: center; gap: 14px; }
+    &__info { display: flex; flex-direction: column; min-width: 0; }
+    &__label { font-size: 12px; color: $muted; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+    &__value { font-size: 18px; font-weight: 800; white-space: nowrap; }
+    .p-btn { flex: 1; }
+}
+.has-tabs .p-sticky { bottom: calc(#{$tabs-h} + max(0px, env(safe-area-inset-bottom) - 14px)); padding-bottom: 14px; }
+@media (min-width: $desk) {
+    .p-sticky { left: 260px; }
+    .has-tabs .p-sticky { bottom: 0; padding-bottom: 16px; }
+    // İçerik sütunuyla aynı hizada (yan menü 260 + 32 iç boşluk); düğme sağda, makul genişlikte.
+    .p-sticky__inner { max-width: 1056px; margin: 0 0 0 32px; }
+    .p-sticky .p-btn, .p-sticky .p-btn--block { flex: 0 0 auto; width: auto; min-width: 260px; margin-left: auto; }
+}
+
+// ---------------------------------------------------------------- alt sayfa (sheet) / pencere
+.p-sheet {
+    position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center;
+    &__backdrop { position: absolute; inset: 0; background: rgba(9, 22, 40, .48); }
+    &__panel {
+        position: relative; width: 100%; max-width: 560px; max-height: 92vh; max-height: 92dvh; overflow-y: auto;
+        background: #fff; border-radius: 26px 26px 0 0;
+        padding: 10px 18px calc(18px + env(safe-area-inset-bottom));
+        display: flex; flex-direction: column; gap: 14px;
+        box-shadow: 0 -10px 40px rgba($navy, .18);
+    }
+    &__grip { width: 44px; height: 5px; border-radius: 99px; background: #d5dae1; margin: 0 auto 4px; }
+    &__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    &__title { font-size: 19px; font-weight: 800; line-height: 1.25; }
+    &__sub { font-size: 13px; color: $muted; margin-top: 3px; }
+    &__actions { display: flex; gap: 8px; .p-btn { flex: 1; } }
+}
+@media (min-width: 720px) {
+    .p-sheet { align-items: center; padding: 24px; }
+    .p-sheet__panel { border-radius: 24px; padding: 20px 22px 22px; max-height: 86vh; }
+    .p-sheet__grip { display: none; }
+}
+
+// ---------------------------------------------------------------- tablo (kasa)
+.p-tablewrap { overflow-x: auto; border-radius: 18px; }
+.p-table {
+    width: 100%; border-collapse: collapse; font-size: 13px;
+    th, td { padding: 12px 7px; text-align: right; white-space: nowrap; }
+    th:first-child, td:first-child { text-align: left; padding-left: 14px; white-space: normal; }
+    th:last-child, td:last-child { padding-right: 14px; }
+    thead th { font-size: 11px; font-weight: 700; letter-spacing: .06em; color: $muted; text-transform: uppercase; border-bottom: 1px solid $line-soft; }
+    tbody td { border-bottom: 1px solid $line-soft; font-weight: 600; }
+    tbody tr:last-child td { border-bottom: 0; }
+    tfoot td { border-top: 1.5px solid $navy; font-weight: 800; }
+    .is-pos { color: $ok; }
+    .is-neg { color: $danger; }
+    strong { font-weight: 800; }
+    small { display: block; color: $muted; font-weight: 600; font-size: 11px; }
+}
+
+// ---------------------------------------------------------------- boş durum
+.p-empty {
+    background: #fff; border: 1px dashed #cfd5dd; border-radius: 22px; padding: 28px 20px;
+    display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; color: $muted;
+    .p-ico { color: #9aa4b2; }
+    strong { color: $navy; font-size: 16px; }
+    p { font-size: 13px; max-width: 300px; line-height: 1.5; }
+}
+
+// ---------------------------------------------------------------- toast
+.p-toasts {
+    position: fixed; left: 0; right: 0; z-index: 80; pointer-events: none;
+    bottom: calc(#{$tabs-h} + 14px + env(safe-area-inset-bottom));
+    display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 16px;
+}
+.has-sticky .p-toasts { bottom: calc(110px + env(safe-area-inset-bottom)); }
+@media (min-width: $desk) { .p-toasts, .has-sticky .p-toasts { bottom: 28px; left: 260px; } }
+.p-toast {
+    pointer-events: auto; max-width: 440px; padding: 13px 16px; border-radius: 14px;
+    background: $navy; color: #fff; font-size: 14px; font-weight: 700; line-height: 1.4;
+    box-shadow: 0 10px 30px rgba($navy, .28);
+    &--ok { background: $navy; }
+    &--error { background: $danger; }
+    &--warn { background: #7a4300; }
+}
+
+// ---------------------------------------------------------------- yükleniyor göstergesi
+.p-busy { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 90; background: linear-gradient(90deg, $sun, $info); animation: p-busy 1s linear infinite; background-size: 200% 100%; }
+@keyframes p-busy { from { background-position: 0 0; } to { background-position: 200% 0; } }
+
+// ---------------------------------------------------------------- giriş
+.p-login {
+    min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column;
+    background: $navy; color: #fff;
+    &__top { padding: calc(64px + env(safe-area-inset-top)) 28px 32px; display: flex; flex-direction: column; gap: 22px; max-width: 480px; width: 100%; margin: 0 auto; }
+    &__brand { display: flex; align-items: center; gap: 12px; strong { font-size: 17px; font-weight: 800; letter-spacing: .02em; } em { font-style: normal; color: $sun; } small { display: block; font-size: 12px; color: rgba(255, 255, 255, .7); font-weight: 600; } }
+    &__title { font-size: 32px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
+    &__lead { font-size: 15px; color: rgba(255, 255, 255, .78); line-height: 1.5; }
+    &__card { flex: 1; background: #fff; color: $navy; border-radius: 32px 32px 0 0; padding: 30px 24px calc(36px + env(safe-area-inset-bottom)); }
+    .p-input { height: 54px; border-radius: 16px; padding: 0 16px; font-size: 16px; }
+    .p-field { font-size: 13px; gap: 7px; }
+    &__inner { max-width: 440px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+    &__tip { display: flex; gap: 12px; align-items: center; padding: 14px; border-radius: 16px; background: #fff7dd; margin-top: 6px; font-size: 13px; line-height: 1.45; color: #3a3220;
+        > span:first-child { width: 36px; height: 36px; border-radius: 11px; background: $sun; display: flex; align-items: center; justify-content: center; flex-shrink: 0; color: $navy; } }
+}
+@media (min-width: 720px) {
+    .p-login { align-items: center; justify-content: center; padding: 40px 20px; }
+    .p-login__top { padding-top: 0; }
+    .p-login__card { flex: 0 0 auto; width: 100%; max-width: 480px; border-radius: 28px; }
+}
+.p-login__points { display: none; }
+// Masaüstü: solda marka ve kısa tanıtım, sağda giriş kartı.
+@media (min-width: $desk) {
+    .p-login {
+        flex-direction: row; gap: clamp(48px, 7vw, 112px); padding: 56px 48px;
+        background: radial-gradient(1200px 600px at 12% 0%, rgba(13, 125, 224, .28), transparent 60%),
+                    radial-gradient(900px 500px at 100% 100%, rgba(255, 197, 48, .14), transparent 60%), $navy;
+    }
+    .p-login__top { flex: 0 1 460px; max-width: 460px; margin: 0; padding: 0; gap: 28px; }
+    .p-login__title { font-size: 52px; }
+    .p-login__lead { font-size: 18px; max-width: 400px; }
+    .p-login__card { flex: 0 1 460px; max-width: 460px; padding: 40px 36px; border-radius: 32px; box-shadow: 0 30px 80px rgba(0, 0, 0, .28); }
+    .p-login__tip { display: none; }
+    .p-login__points {
+        display: flex; flex-direction: column; gap: 14px; margin: 0; padding: 0; list-style: none;
+        li { display: flex; align-items: center; gap: 12px; font-size: 15px; font-weight: 600; color: rgba(255, 255, 255, .9); }
+        li > span { width: 36px; height: 36px; border-radius: 12px; background: rgba(255, 255, 255, .1); color: $sun; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    }
+}
+.p-pass { position: relative; .p-input { padding-right: 52px; } button { position: absolute; right: 6px; top: 6px; width: 42px; height: 42px; border: 0; background: transparent; color: $muted; display: flex; align-items: center; justify-content: center; border-radius: 10px; } }
+
+// ---------------------------------------------------------------- yoklama
+.p-roll {
+    width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 8px; border: 0; background: transparent;
+    color: $navy; text-align: left; border-radius: 12px; min-height: 52px;
+    &:hover { background: #fafbfc; }
+    &__box { width: 30px; height: 30px; border-radius: 10px; border: 2px solid #cfd5dd; background: #fff; display: flex; align-items: center; justify-content: center; color: #fff; flex-shrink: 0; }
+    &.is-on &__box { border-color: $ok-bright; background: $ok-bright; }
+    &__main { flex: 1; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+    &__name { font-size: 15px; font-weight: 700; }
+    &__sub { font-size: 12px; color: $muted; }
+    &__state { font-size: 12px; font-weight: 700; color: $muted; }
+    &.is-on &__state { color: $ok; }
+}
+
+// ---------------------------------------------------------------- program / zaman çizelgesi
+.p-kv { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 14px; span:first-child { color: $muted; font-weight: 600; } strong { font-weight: 800; text-align: right; } }
+.p-kv--lg strong { font-size: 18px; }
+.p-divider { height: 1px; background: $line-soft; margin: 2px 0; border: 0; }
+
+// Hızlı eylem ızgarası (tur özeti)
+.p-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.p-action {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; text-align: center;
+    min-height: 82px; padding: 12px 6px; border-radius: 18px; border: 1px solid $line; background: #fff;
+    color: $navy; font-size: 12px; font-weight: 700; line-height: 1.25;
+    &:hover { color: $navy; border-color: #cfd5dd; }
+    .p-ico { color: $navy; }
+    &__icon { width: 38px; height: 38px; border-radius: 12px; background: $ground; display: flex; align-items: center; justify-content: center; }
+}
+@media (min-width: 720px) { .p-actions { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+
+// Tur görseli başlığı
+.p-hero {
+    position: relative; margin: 0 16px; border-radius: 26px; overflow: hidden; aspect-ratio: 16 / 10; background: $navy;
+    img { width: 100%; height: 100%; object-fit: cover; }
+    &::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(9, 22, 40, .45) 0%, rgba(9, 22, 40, 0) 38%, rgba(9, 22, 40, .78) 100%); }
+    &__bar { position: absolute; top: 12px; left: 12px; right: 12px; z-index: 2; display: flex; justify-content: space-between; gap: 8px; }
+    &__text { position: absolute; left: 18px; right: 18px; bottom: 16px; z-index: 2; color: #fff; display: flex; flex-direction: column; gap: 4px; }
+    &__title { font-size: 26px; font-weight: 800; letter-spacing: -.01em; line-height: 1.15; }
+    &__sub { font-size: 13px; color: rgba(255, 255, 255, .82); font-weight: 600; }
+}
+@media (min-width: $desk) { .p-hero { margin: 0 4px; aspect-ratio: 21 / 8; } }
+
+// Araç kartı
+.p-vehicle {
+    &__no { width: 40px; height: 40px; border-radius: 12px; background: $navy; color: $sun; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    &__groups { display: flex; gap: 6px; flex-wrap: wrap; }
+}
+
+// Personel/Gruplar küçük yolcu satırları
+.p-people { border-top: 1px solid $line-soft; padding: 4px 16px; }
+.p-person {
+    display: flex; align-items: center; gap: 12px; padding: 11px 0; font-size: 14px; min-width: 0;
+    & + & { border-top: 1px solid $line-soft; }
+    &__name { flex: 1; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    &__meta { font-size: 12px; color: $muted; white-space: nowrap; }
+    &.is-lead &__name { font-weight: 700; }
+}
+
+// Grafik: aylık sütunlar (kazanç, kasa)
+.p-bars {
+    display: flex; align-items: flex-end; gap: 10px; height: 74px;
+    &__col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; min-width: 0; }
+    &__bar { width: 100%; max-width: 46px; border-radius: 8px 8px 4px 4px; background: rgba(255, 255, 255, .2); min-height: 4px; }
+    &__col.is-now &__bar { background: $sun; }
+    &__label { font-size: 11px; color: rgba(255, 255, 255, .7); font-weight: 600; }
+}
+
+// Bildirim satırı
+.p-notice {
+    display: flex; gap: 12px; padding: 14px; border-radius: 18px; background: #fff; border: 1px solid $line; color: $navy; align-items: flex-start;
+    &:hover { color: $navy; border-color: #d4dae2; }
+    &__icon { width: 40px; height: 40px; border-radius: 12px; background: $ground; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    &.is-unread { border-color: #bcd6f2; background: #f7fbff; }
+    &.is-unread &__icon { background: $info-bg; color: $info; }
+    &__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+    &__title { font-size: 15px; font-weight: 800; }
+    &__body { font-size: 13px; color: $body; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
+    &__meta { font-size: 12px; color: $muted; }
+}
+
+// Masaüstü: iki/üç sütunlu kart ızgarası
+@media (min-width: $desk) {
+    .p-deskgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .p-deskgrid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.p-stack { display: flex; flex-direction: column; gap: 8px; }
+.p-stack--10 { gap: 10px; }
+.p-row-between { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-width: 0; }
+.p-muted { color: $muted; }
+.p-small { font-size: 12px; }
+.p-strong { font-weight: 800; }
+.p-ok { color: $ok; }
+.p-warn { color: $orange; }
+.p-danger { color: $danger; }
+.p-center { text-align: center; }
+.p-mt { margin-top: 8px; }
+.p-nowrap { white-space: nowrap; }
+.p-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
+// Yükleme önizlemesi
+.p-upload {
+    display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 16px; border: 1.5px dashed #c6cdd6; background: #f8f9fb;
+    img { width: 72px; height: 56px; border-radius: 10px; object-fit: cover; }
+    input[type=file] { font-size: 13px; max-width: 100%; }
+}
+
+// Kurulum kartı (Ana ekrana ekle)
+.p-install { display: flex; gap: 14px; align-items: center; }
+.p-install__icon { width: 52px; height: 52px; border-radius: 16px; overflow: hidden; flex-shrink: 0; }
+.p-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: $body; li::marker { font-weight: 800; color: $navy; } }
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+// Telefon / masaüstü yalnız
+.p-hidden-mobile { display: none; }
+@media (min-width: $desk) {
+    .p-hidden-mobile { display: flex; }
+    .p-only-mobile { display: none !important; }
+    .p-rollhead { border-radius: 26px; margin-top: 18px; }
+    .p-tourcover { border-radius: 26px; overflow: hidden; margin-top: 18px; }
+}
+
+// Büyük görsel seçici (tur görseli, logo)
+// Turlar listesi: ana sayfada öne çıkan tur (sabitle)
+// Düğme kartın İÇİNDE sağda durur (bağlantının kardeşi; iç içe etkileşimli öğe olmasın diye).
+.p-pinwrap {
+    position: relative; min-width: 0;
+    > .p-row { padding-right: 62px !important; }
+    &.is-pinned > .p-row { border-color: #f3d98a; background: #fffdf5; }
+    // Sarı düğme ve kart tonu zaten "sabit" diyor; başlıktaki etiket yalnız yer kaplar.
+    .p-featured { display: none; }
+}
+.p-pin {
+    position: absolute; top: 50%; right: 12px; width: 40px; height: 40px; margin-top: -20px; padding: 0;
+    border-radius: 50%; border: 1px solid $line; background: $ground; color: #8a94a3;
+    display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background .15s, color .15s, transform .1s;
+    &:hover { color: $navy; background: #fff; border-color: #d4dae2; }
+    &:active { transform: scale(.94); }
+    &.is-on { background: $sun; border-color: $sun; color: $navy; box-shadow: 0 4px 12px rgba(255, 197, 48, .45); }
+}
+.p-pinbtn.is-on { background: $sun; border-color: $sun; color: $navy; }
+.p-featured {
+    display: inline-flex; align-items: center; gap: 3px; margin-right: 6px; padding: 2px 7px; border-radius: 999px; vertical-align: 2px;
+    background: #fff3cc; color: #7a5a00; font-size: 11px; font-weight: 800;
+    @media (max-width: 559.98px) { padding: 3px 5px; &__text { display: none; } }
+}
+
+// Tur galerisi (panel formu)
+.p-gallery {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+    @media (min-width: 560px) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    @media (min-width: $desk) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    &__item { position: relative; margin: 0; border-radius: 14px; overflow: hidden; background: $ground; aspect-ratio: 4 / 3; border: 1px solid $line; }
+    &__item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    &__no { position: absolute; top: 6px; left: 6px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: rgba(13, 37, 68, .78); color: #fff; font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+    &__tools {
+        position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; gap: 4px; padding: 6px;
+        background: linear-gradient(180deg, rgba(13, 37, 68, 0) 0%, rgba(13, 37, 68, .7) 100%);
+        button { width: 32px; height: 32px; border: 0; border-radius: 10px; background: rgba(255, 255, 255, .94); color: $navy; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+        button:disabled { opacity: .35; cursor: default; }
+        button.is-danger { color: $danger; }
+    }
+}
+.p-upload--slim { min-height: 92px; }
+
+.p-upload--drop {
+    flex-direction: column; justify-content: center; text-align: center; gap: 4px; min-height: 128px; cursor: pointer; color: $navy;
+    strong { font-size: 14px; } small { font-size: 12px; color: $muted; }
+    &.has-image { padding: 0; overflow: hidden; border-style: solid; min-height: 0; }
+    &.has-image img { width: 100%; height: 180px; border-radius: 0; object-fit: cover; display: block; }
+}
+
+// Açılır küçük menü (⋯)
+.p-menu {
+    position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 210px;
+    background: #fff; border: 1px solid $line-2; border-radius: 16px; padding: 6px;
+    box-shadow: 0 12px 32px rgba($navy, .16); display: flex; flex-direction: column;
+    button, a {
+        display: flex; align-items: center; gap: 10px; width: 100%; padding: 11px 12px; border: 0; border-radius: 11px;
+        background: transparent; font: inherit; font-size: 14px; font-weight: 600; color: $navy; text-align: left; cursor: pointer;
+        &:hover { background: $ground; }
+        &.is-danger { color: $danger; }
+    }
+}
+
+// Talep kartı
+.p-quote { margin: 0; padding: 12px 14px; border-radius: 14px; background: #f8f9fb; font-size: 14px; line-height: 1.5; color: #3d4757; overflow-wrap: anywhere; }
+.p-reqactions { display: grid; grid-template-columns: 1fr 1fr 1.6fr; gap: 8px; .p-btn { height: 46px; border-radius: 13px; font-size: 13px; padding: 0 8px; } }
+// Kayıt linki kartı
+.p-linkbox {
+    display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 12px; border-radius: 14px;
+    background: $ground; border: 1px solid $line; min-width: 0;
+    &__url { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; color: $navy; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .p-iconbtn { flex-shrink: 0; background: #fff; }
+    &:not(:has(.p-iconbtn)) { padding: 10px 12px; }
+}
+.p-linkstats {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+    @media (min-width: 560px) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    > div { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 14px; background: #f8f9fb; min-width: 0; }
+    strong { font-size: 20px; font-weight: 800; line-height: 1.1; color: $navy; }
+    span { font-size: 12px; color: $muted; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+.p-companions {
+    display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 14px; background: #f8f9fb;
+    > span { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; min-width: 0; }
+}
+
+// Personel yetki düzenleyici
+.p-presets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.p-preset {
+    padding: 12px; border-radius: 14px; border: 1.5px solid $line-2; background: #fff; color: $navy; font: inherit; text-align: left;
+    display: flex; flex-direction: column; gap: 3px; cursor: pointer; min-width: 0;
+    &__name { font-size: 14px; font-weight: 800; }
+    &__hint { font-size: 11px; font-weight: 600; opacity: .8; line-height: 1.35; }
+    &.is-on { background: $navy; border-color: $navy; color: #fff; }
+}
+.p-permgroup {
+    display: flex; flex-direction: column;
+    &__title { font-size: 11px; font-weight: 700; letter-spacing: .12em; color: $muted; padding: 4px 0 6px; }
+}
+.p-perm {
+    display: flex; align-items: center; gap: 12px; padding: 10px 0; border: 0; border-bottom: 1px solid $line-soft;
+    background: transparent; font: inherit; color: $navy; text-align: left; cursor: pointer; width: 100%;
+    &__text { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    &__label { font-size: 14px; font-weight: 700; }
+    &__desc { font-size: 12px; color: $muted; line-height: 1.4; }
+    &__track {
+        width: 46px; height: 28px; border-radius: 99px; background: #d3d8df; position: relative; flex-shrink: 0; transition: background .15s ease;
+        > span { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba($navy, .2); transition: transform .15s ease; }
+        &.is-on { background: $ok-bright; > span { transform: translateX(18px); } }
+    }
+}
+
+// Gelir/gider oran çubuğu (kasa kartı)
+.p-split {
+    display: flex; height: 8px; border-radius: 99px; overflow: hidden; background: rgba(255, 255, 255, .12); gap: 3px;
+    > span:first-child { background: #3ccf7e; border-radius: 99px; }
+    > span:last-child { flex: 1; background: #ff8a73; border-radius: 99px; }
+}
+.p-tablewrap { background: #fff; border: 1px solid $line; }
+.p-table {
+    tbody th { font-weight: 700; border-bottom: 1px solid $line-soft; a { color: $navy; } span { font-size: 11px; color: $muted; font-weight: 600; } }
+    tbody tr:last-child th { border-bottom: 0; }
+    tfoot th { border-top: 1.5px solid $navy; font-weight: 800; text-align: left; }
+}
+
+// Ayar formu: telefonda tek sütun, geniş ekranda yarım alanlar yan yana
+.p-formgrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+@media (min-width: 560px) { .p-formgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+// "Daha fazla" kısayol kutuları
+.p-shortcut {
+    background: #fff; border-radius: 18px; padding: 14px; border: 1px solid $line; display: flex; align-items: center; gap: 10px; color: $navy; min-width: 0;
+    &:hover { color: $navy; border-color: #d4dae2; }
+    &__icon { width: 36px; height: 36px; border-radius: 11px; background: $ground; display: flex; align-items: center; justify-content: center; flex-shrink: 0; &.is-info { background: $info-bg; color: $info; } }
+    &__label { flex: 1; font-size: 13px; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    &__badge { padding: 2px 7px; border-radius: 8px; background: $red; color: #fff; font-size: 11px; font-weight: 800; }
+}
+button.p-notice { font: inherit; text-align: left; width: 100%; cursor: pointer; }
+.p-notice__dot { width: 9px; height: 9px; border-radius: 50%; background: $red; flex-shrink: 0; margin-top: 6px; }
+.p-sechead h2.p-eyebrow { font-size: 13px; font-weight: 700; margin: 0; }
+
+// ---------------------------------------------------------------- sistem komutları
+.p-sysgrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; @media (min-width: 640px) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.p-syscard { gap: 6px; strong { font-size: 15px; font-weight: 800; }
+    &.is-ok { border-color: #cfe9d9; } &.is-bad { border-color: #f3c9c3; background: #fffafa; } }
+.p-codechip { padding: 2px 7px; border-radius: 7px; background: $ground; font-size: 12px; font-weight: 700; }
+.p-codeblock { display: flex; flex-direction: column; gap: 6px; min-width: 0;
+    pre { margin: 0; padding: 10px 12px; border-radius: 12px; background: #0b1424; color: #e6ebf2; font-size: 12px; line-height: 1.5; white-space: pre-wrap; word-break: break-all; } }
+.p-cmd {
+    display: flex; align-items: flex-start; gap: 14px; padding: 14px 16px; border-bottom: 1px solid $line-soft;
+    &:last-child { border-bottom: 0; }
+    &__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+    &__title { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; strong { font-size: 15px; font-weight: 800; margin-right: 2px; } .p-tag { padding: 4px 7px; font-size: 11px; } }
+    &__text { margin: 0; font-size: 13px; color: $body; line-height: 1.5; }
+    &__code { display: block; font-size: 11.5px; color: #8a94a3; overflow-wrap: anywhere; }
+    &__run { flex-shrink: 0; min-width: 104px; }
+    @media (max-width: 559.98px) { flex-direction: column; &__run { align-self: stretch; } }
+}
+.p-runrow {
+    border-bottom: 1px solid $line-soft; &:last-child { border-bottom: 0; }
+    &__head { width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 16px; border: 0; background: transparent; color: $navy; text-align: left; cursor: pointer; font: inherit; &:hover { background: #fafbfc; } }
+    &__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; strong { font-size: 14px; font-weight: 700; } small { font-size: 12px; color: $muted; } }
+    &__body { padding: 0 16px 14px; display: flex; flex-direction: column; gap: 8px; }
+}
+.p-output { margin: 0; max-height: 360px; overflow: auto; padding: 12px; border-radius: 12px; background: #0b1424; color: #e6ebf2; font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }

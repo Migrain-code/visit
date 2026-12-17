@@ -1,115 +1,147 @@
 @extends('layouts.app')
 
+@use('App\Support\Site\TourCopy')
+
 @section('content')
-    <div class="container app-shell">
-        {{-- ================= Hero ================= --}}
-        <section class="hero-card" aria-label="Öne çıkan">
-            <x-bg-picture :path="setting('hero_image')" :fallback="asset('images/placeholder.svg')" :mobile="[720, 640]" :widths="[1200, 1800]" :priority="true" />
-            <div class="hero-content">
-                <h1 class="hero-title">
-                    {{ setting('hero_title', 'Bu Haftanın') }}
-                    @if (setting('hero_highlight', 'Rotaları'))
-                        <em>{{ setting('hero_highlight', 'Rotaları') }}</em>
-                    @endif
-                </h1>
-                @if (setting('hero_subtitle'))
-                    <p class="hero-text">{{ setting('hero_subtitle') }}</p>
+    @php
+        $variants = app(\App\Services\Media\ImageVariants::class);
+        $next = ($featuredTour ?? null) ?: ($tours->first(fn ($tour) => ! $tour->is_full) ?? $tours->first());
+        $nextLabel = ($featuredTour ?? null) ? 'Öne çıkan tur' : 'Sıradaki tur';
+        $openCount = $tours->reject->is_full->count();
+        $months = $tours->map(fn ($tour) => $tour->starts_at?->translatedFormat('F'))->filter()->unique()->values();
+        $monthRange = $months->count() > 1 ? $months->first().' – '.$months->last() : $months->first();
+    @endphp
+
+    {{-- ================= Hero ================= --}}
+    <div class="wrap">
+        <section class="hero" aria-label="Öne çıkan">
+            <div class="hero-media">
+                {{-- Öne çıkan tur sabitlendiyse büyük görsel onun kapağıdır; değilse ayarlardaki görsel. --}}
+                <x-bg-picture :path="($featuredTour ?? null)?->image ?: setting('hero_image')" :fallback="asset('images/placeholder.svg')" :mobile="[720, 1000]" :widths="[1000, 1600]" :priority="true" />
+                @if ($next)
+                    <a class="hero-next" href="{{ $next->public_url }}">
+                        <img src="{{ $variants->url($next->image, 160, 160) ?? $next->image_url }}" alt="" width="60" height="60" loading="lazy" decoding="async">
+                        <span class="hero-next-text">
+                            <small>{{ $nextLabel }}{{ ($rel = TourCopy::relativeDay($next)) ? ' · '.$rel : '' }}</small>
+                            <strong>{{ $next->title }}@if ($next->price_label) · {{ $next->price_label }}@endif</strong>
+                        </span>
+                        <span class="hero-next-go">@include('partials.icon', ['name' => 'arrow-right', 'size' => 18, 'stroke' => 2.2])</span>
+                    </a>
                 @endif
-                <a class="btn btn-sun" href="#turlar">{{ setting('hero_cta_text', 'Keşfetmeye Başla') }}<i class="fa-solid fa-arrow-right"></i></a>
             </div>
-            @if (setting('hero_note'))
-                <span class="hero-note">{{ setting('hero_note') }}</span>
-            @endif
-        </section>
-
-        {{-- ================= Turlar ================= --}}
-        <section class="section-block" id="turlar">
-            <div class="section-head">
-                <h2><i class="fa-solid fa-location-dot"></i>{{ setting('tours_title', 'Haftalık Turlar') }}</h2>
-                <a class="link-arrow" href="{{ route('contact') }}">Bilgi Al <i class="fa-solid fa-arrow-right"></i></a>
-            </div>
-
-            @if ($tours->isNotEmpty())
-                <div class="tour-grid">
-                    @foreach ($tours as $tour)
-                        @include('partials.tour-card', ['tour' => $tour, 'index' => $loop->index])
-                    @endforeach
-                </div>
-            @else
-                <div class="empty-state">
-                    <i class="fa-regular fa-compass"></i>
-                    <p>{{ setting('tours_empty_text', 'Yeni rotalar çok yakında. Instagram\'dan takipte kal!') }}</p>
-                    @if (instagram_url())
-                        <a class="btn btn-instagram" href="{{ instagram_url() }}" target="_blank" rel="noopener"><i class="fa-brands fa-instagram"></i>{{ instagram_handle() }}</a>
+            <div class="hero-copy">
+                <span class="hero-pill"><span class="dot"></span>{{ $openCount > 0 ? 'Kayıtlar açık · '.$openCount.' tur' : 'Yeni rotalar yakında' }}</span>
+                <div class="hero-text">
+                    <span class="eyebrow is-sun">{{ setting('site_tagline', 'Keşfet · Tanış · Yaşa') }}</span>
+                    <h1 class="hero-title">
+                        {{ setting('hero_title', 'Bu haftanın') }}@if (setting('hero_highlight', 'rotaları.'))<br><em>{{ setting('hero_highlight', 'rotaları.') }}</em>@endif
+                    </h1>
+                    @if ($subtitle = setting('hero_subtitle', 'Yeni yerler, yeni insanlar, unutulmaz anılar. Yerleşkeden kalkış, öğrenciye uygun fiyat.'))
+                        <p class="hero-sub">{{ $subtitle }}</p>
                     @endif
                 </div>
-            @endif
+                <div class="hero-actions">
+                    <a class="btn btn-sun btn-lg hero-cta" href="#turlar">{{ setting('hero_cta_text', 'Turları gör') }}@include('partials.icon', ['name' => 'arrow-down', 'size' => 18, 'stroke' => 2.2])</a>
+                    @if (whatsapp_number())
+                        <a class="btn btn-glass btn-lg hero-wa" href="{{ whatsapp_url() }}" target="_blank" rel="noopener" aria-label="WhatsApp ile yaz">@include('partials.icon', ['name' => 'whatsapp', 'size' => 22])<span>WhatsApp</span></a>
+                    @endif
+                </div>
+            </div>
         </section>
 
-        {{-- ================= Öne çıkanlar ================= --}}
-        <section class="feature-strip" aria-label="Neden biz">
-            @foreach ($features as $feature)
-                <div class="feature">
-                    <span class="feature-icon"><i class="{{ $feature['icon'] }}"></i></span>
-                    <span class="feature-body">
-                        <strong>{{ $feature['title'] }}</strong>
-                        <small>{{ $feature['text'] }}</small>
-                    </span>
+        {{-- ================= Kısa bilgiler ================= --}}
+        <section class="facts" aria-label="Kısaca">
+            @foreach ($facts as $fact)
+                <div class="fact">
+                    @include('partials.icon', ['name' => $fact['icon']])
+                    <span>{{ $fact['text'] }}</span>
                 </div>
             @endforeach
         </section>
 
-        {{-- ================= Instagram ================= --}}
-        @if (instagram_url())
-            <a class="insta-band" href="{{ instagram_url() }}" target="_blank" rel="noopener">
-                <span class="insta-icon"><i class="fa-brands fa-instagram"></i></span>
-                <span class="insta-text"><strong>{{ mb_strtoupper(instagram_handle(), 'UTF-8') }}</strong> · Bizi Instagram'da takip et</span>
-                <i class="fa-solid fa-arrow-right insta-arrow"></i>
-            </a>
-        @endif
-    </div>
+        {{-- ================= Turlar ================= --}}
+        <section class="section tours-section" id="turlar">
+            <div class="section-head">
+                <div>
+                    <span class="eyebrow">YAKLAŞAN TURLAR</span>
+                    <h2>{{ setting('tours_title', 'Takvimde ne var?') }}</h2>
+                </div>
+                @if ($tours->isNotEmpty())
+                    <span class="section-count"><span class="only-desktop">{{ $monthRange }} · </span>{{ $tours->count() }} tur</span>
+                @endif
+            </div>
 
-    {{-- ================= Tur detay pencereleri ================= --}}
-    @foreach ($tours as $tour)
-        <div class="modal fade tour-modal" id="tour-{{ $tour->id }}" tabindex="-1" aria-labelledby="tour-{{ $tour->id }}-title" aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-                <div class="modal-content">
-                    <div class="tour-modal-media">
-                        <img src="{{ app(\App\Services\Media\ImageVariants::class)->url($tour->image, 900, 560) ?? $tour->image_url }}" alt="{{ $tour->image_alt ?: $tour->title }}" loading="lazy" width="900" height="560">
-                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Kapat"></button>
-                        @if ($tour->badge)
-                            <span class="pill pill-sun">{{ $tour->badge }}</span>
-                        @endif
-                    </div>
-                    <div class="modal-body">
-                        <h3 class="modal-title" id="tour-{{ $tour->id }}-title">{{ $tour->title }}</h3>
-                        <ul class="tour-facts">
-                            <li><i class="fa-regular fa-calendar"></i>{{ $tour->date_range_label }} · {{ $tour->starts_at->format('H:i') }}</li>
-                            @if ($tour->meeting_point)
-                                <li><i class="fa-solid fa-location-dot"></i>Kalkış: {{ $tour->meeting_point }}</li>
-                            @endif
-                            @if ($tour->price_label)
-                                <li><i class="fa-solid fa-tag"></i>Kişi başı {{ $tour->price_label }}</li>
-                            @endif
-                            @if ($tour->seats_left !== null)
-                                <li><i class="fa-solid fa-chair"></i>{{ $tour->is_full ? 'Kontenjan doldu' : $tour->seats_left.' koltuk kaldı' }}</li>
-                            @endif
-                        </ul>
-                        @if ($tour->short_description)
-                            <p class="lead-text">{{ $tour->short_description }}</p>
-                        @endif
-                        @if ($tour->description)
-                            <div class="content-prose">{!! $tour->description !!}</div>
-                        @endif
-                    </div>
-                    <div class="modal-footer tour-modal-actions">
-                        @if (whatsapp_number())
-                            <a class="btn btn-whatsapp btn-icon" href="{{ whatsapp_url($tour->title) }}" target="_blank" rel="noopener" aria-label="WhatsApp'tan sor" title="WhatsApp'tan sor"><i class="fa-brands fa-whatsapp"></i></a>
-                        @endif
-                        <a class="btn btn-sun" href="{{ route('contact', ['tur' => $tour->id]) }}">Katılmak İstiyorum<i class="fa-solid fa-arrow-right"></i></a>
-                    </div>
+            @if ($tours->isNotEmpty())
+                <div class="tour-list">
+                    @foreach ($tours as $tour)
+                        @include('partials.tour-card', ['tour' => $tour, 'featured' => $loop->first])
+                    @endforeach
+                </div>
+            @else
+                <div class="empty-card">
+                    @include('partials.icon', ['name' => 'compass', 'size' => 32])
+                    <p>{{ setting('tours_empty_text', 'Yeni rotalar çok yakında. Instagram\'dan takipte kal!') }}</p>
+                    @if (instagram_url())
+                        <a class="btn btn-sun" href="{{ instagram_url() }}" target="_blank" rel="noopener">@include('partials.icon', ['name' => 'instagram'])Takip et · {{ instagram_handle() }}</a>
+                    @endif
+                </div>
+            @endif
+        </section>
+
+        {{-- ================= Nasıl katılırım + Neden ================= --}}
+        <section class="section how-why" id="nasil">
+            <div class="how-card">
+                <div class="how-head">
+                    <span class="eyebrow is-sun">3 ADIMDA</span>
+                    <h2>Nasıl katılırım?</h2>
+                </div>
+                <ol class="steps">
+                    @foreach ($steps as $step)
+                        <li class="step">
+                            <span class="step-no{{ $loop->first ? ' is-sun' : '' }}">{{ $loop->iteration }}</span>
+                            <span class="step-text"><strong>{{ $step['title'] }}</strong><small>{{ $step['text'] }}</small></span>
+                        </li>
+                    @endforeach
+                </ol>
+                <a class="btn btn-white btn-lg btn-block" href="{{ route('join') }}">Hemen kaydol @include('partials.icon', ['name' => 'arrow-right', 'size' => 18, 'stroke' => 2.2])</a>
+            </div>
+
+            <div class="why">
+                <h2 class="why-title">Neden Geziyor?</h2>
+                <div class="why-grid">
+                    @foreach ($features as $feature)
+                        <div class="why-card{{ $loop->last ? ' is-last' : '' }}">
+                            <span class="why-icon tone-{{ $feature['tone'] }}">@include('partials.icon', ['name' => $feature['icon']])</span>
+                            <strong>{{ $feature['title'] }}</strong>
+                            <span>{{ $feature['text'] }}</span>
+                        </div>
+                    @endforeach
                 </div>
             </div>
-        </div>
-    @endforeach
+        </section>
+
+        {{-- ================= Instagram ================= --}}
+        @if (instagram_url())
+            <section class="section">
+                <a class="insta-card" href="{{ instagram_url() }}" target="_blank" rel="noopener">
+                    <div class="insta-head">
+                        <span class="insta-icon">@include('partials.icon', ['name' => 'instagram', 'size' => 22])</span>
+                        <span class="insta-text">
+                            <strong>{{ instagram_handle() }}</strong>
+                            <small class="only-mobile">Gezilerden kareler</small>
+                            <small class="only-desktop">Gezilerden kareler, duyurular ve son dakika yerler.</small>
+                        </span>
+                        <span class="insta-follow"><span class="only-mobile">Takip et</span><span class="only-desktop">Instagram'da takip et</span></span>
+                    </div>
+                    @if ($instagramPhotos->isNotEmpty())
+                        <div class="insta-grid">
+                            @foreach ($instagramPhotos as $photo)
+                                <img src="{{ $variants->url($photo, 320, 320) ?? media_url($photo) }}" alt="" width="320" height="320" loading="lazy" decoding="async">
+                            @endforeach
+                        </div>
+                    @endif
+                </a>
+            </section>
+        @endif
+    </div>
 @endsection

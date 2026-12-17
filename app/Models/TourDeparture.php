@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -20,14 +21,22 @@ use Illuminate\Support\Str;
 class TourDeparture extends Model
 {
     protected $fillable = [
-        'title', 'image', 'image_alt', 'badge', 'short_description', 'description',
-        'code', 'starts_at', 'ends_on', 'meeting_point', 'price', 'quota',
-        'guide_id', 'status', 'is_public', 'sort_order', 'notes', 'allocated_at', 'created_by',
+        'title', 'image', 'image_alt', 'gallery', 'badge', 'short_description', 'description',
+        'program', 'included', 'excluded', 'requirements',
+        'code', 'starts_at', 'ends_on', 'meeting_point', 'price', 'referral_commission', 'quota',
+        'guide_id', 'status', 'is_public', 'is_featured', 'sort_order', 'notes', 'allocated_at', 'created_by',
     ];
+
+    /** Tur başına en çok galeri görseli (kapak hariç). */
+    public const GALLERY_MAX = 30;
+
+    /** Tur kartında gösterilebilecek hazır etiketler. */
+    public const BADGES = ['Popüler', 'Doğa & Tarih', 'Manzara', 'Doğa Kaçamağı', 'Keşif Rotaları', 'Yeni', 'Son Koltuklar'];
 
     protected $attributes = [
         'status' => 'open',
         'is_public' => true,
+        'is_featured' => false,
         'sort_order' => 0,
     ];
 
@@ -37,11 +46,17 @@ class TourDeparture extends Model
             'starts_at' => 'datetime',
             'ends_on' => 'date',
             'price' => 'decimal:2',
+            'referral_commission' => 'decimal:2',
             'quota' => 'integer',
             'sort_order' => 'integer',
             'status' => DepartureStatus::class,
             'is_public' => 'boolean',
+            'is_featured' => 'boolean',
+            'gallery' => 'array',
             'allocated_at' => 'datetime',
+            'program' => 'array',
+            'included' => 'array',
+            'excluded' => 'array',
         ];
     }
 
@@ -54,6 +69,13 @@ class TourDeparture extends Model
 
             if (blank($departure->created_by) && auth()->check()) {
                 $departure->created_by = auth()->id();
+            }
+        });
+
+        // Kişi başı link komisyonu değişince linkle gelen kayıtların komisyonu yeniden hesaplanır.
+        static::updated(function (self $departure) {
+            if ($departure->wasChanged('referral_commission')) {
+                \App\Services\Referrals\ReferralCommission::syncDeparture($departure->getKey());
             }
         });
 
@@ -103,6 +125,11 @@ class TourDeparture extends Model
     public function commissions(): HasMany
     {
         return $this->hasMany(TourCommission::class);
+    }
+
+    public function referralLinks(): HasMany
+    {
+        return $this->hasMany(ReferralLink::class);
     }
 
     public function ledgerEntries(): HasMany
@@ -323,6 +350,37 @@ class TourDeparture extends Model
         return media_url($this->image, asset('images/placeholder.svg'));
     }
 
+    /**
+     * Tur sayfasındaki kayan görseller: önce kapak, sonra galeri (sırasıyla).
+     *
+     * @return array<int, string> dosya yolları
+     */
+    public function getSlidesAttribute(): array
+    {
+        return collect([$this->image])
+            ->concat((array) $this->gallery)
+            ->filter(fn ($path) => is_string($path) && $path !== '')
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Ana sayfadaki "öne çıkan tur" yalnız bir tanedir: bu turu işaretler, diğerlerini kaldırır.
+     * Zaten öne çıkansa işareti kaldırır. Yeni durumu döner.
+     */
+    public function toggleFeatured(): bool
+    {
+        $feature = ! $this->is_featured;
+
+        DB::transaction(function () use ($feature) {
+            static::query()->where('is_featured', true)->whereKeyNot($this->getKey())->update(['is_featured' => false]);
+            $this->forceFill(['is_featured' => $feature])->save();
+        });
+
+        return $feature;
+    }
+
     /** "Batum Turu · 12.04.2026" */
     public function getLabelAttribute(): string
     {
@@ -354,6 +412,71 @@ class TourDeparture extends Model
         return $this->starts_at->isSameMonth($this->ends_on)
             ? $this->starts_at->format('j').' - '.$this->ends_on->translatedFormat('j F Y')
             : $this->starts_at->translatedFormat('j F').' - '.$this->ends_on->translatedFormat('j F Y');
+    }
+
+    /** Sitedeki tur sayfası: /tur/12-ayder-yaylasi */
+    public function getSlugAttribute(): string
+    {
+        return Str::slug((string) $this->title) ?: 'tur';
+    }
+
+    public function getPublicUrlAttribute(): string
+    {
+        return route('tours.show', ['tour' => $this->getKey(), 'slug' => $this->slug]);
+    }
+
+    /** "Günübirlik" / "2 gün" */
+    public function getDurationLabelAttribute(): string
+    {
+        if (! $this->starts_at || ! $this->ends_on || $this->ends_on->isSameDay($this->starts_at)) {
+            return 'Günübirlik';
+        }
+
+        return ((int) $this->starts_at->copy()->startOfDay()->diffInDays($this->ends_on->copy()->startOfDay()) + 1).' gün';
+    }
+
+    /** Buluşma noktası için yol tarifi (Google Haritalar araması). */
+    public function getMapsUrlAttribute(): ?string
+    {
+        return filled($this->meeting_point)
+            ? 'https://www.google.com/maps/search/?api=1&query='.rawurlencode((string) $this->meeting_point)
+            : null;
+    }
+
+    /** Doluluk yüzdesi (0-100); kontenjan bilinmiyorsa null. */
+    public function getFillPercentAttribute(): ?int
+    {
+        if (! $this->sale_limit) {
+            return null;
+        }
+
+        return (int) min(100, round($this->seats_taken * 100 / $this->sale_limit));
+    }
+
+    /**
+     * Program satırları: [['time' => '07:30', 'title' => 'Kampüsten hareket', 'text' => '...'], ...]
+     *
+     * @return array<int, array{time: ?string, title: string, text: ?string}>
+     */
+    public function getProgramItemsAttribute(): array
+    {
+        return collect((array) $this->program)
+            ->filter(fn ($row) => is_array($row) && filled($row['title'] ?? null))
+            ->map(fn (array $row) => ['time' => $row['time'] ?? null, 'title' => (string) $row['title'], 'text' => $row['text'] ?? null])
+            ->values()
+            ->all();
+    }
+
+    /** Turun rehberleri: turun kendisinde ve araçlarında yazılı olanlar (tekrarsız). */
+    public function guideIds(): array
+    {
+        return collect([$this->guide_id])
+            ->merge($this->vehicles()->whereNotNull('guide_id')->pluck('guide_id'))
+            ->filter()
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
     }
 
     public function getIsPastAttribute(): bool

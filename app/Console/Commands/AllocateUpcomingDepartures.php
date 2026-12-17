@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\TourDeparture;
 use App\Services\Allocation\DepartureAllocator;
 use App\Support\AutomationLog;
+use App\Support\Notifications\Notify;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -54,8 +55,16 @@ class AllocateUpcomingDepartures extends Command
         $waiting = [];
 
         foreach ($departures as $departure) {
+            $before = $departure->groups()->pluck('departure_vehicle_id', 'id')->all();
             $report = $allocator->allocate($departure, keepExisting: true);
             $placed += $report->movedGroups;
+
+            // Grubunu giren personele "aracın belli oldu"; sığmayan varsa araç atayanlara uyarı.
+            Notify::groupsPlaced($departure, $before);
+
+            if (! $report->allPlaced()) {
+                Notify::passengersWaiting($departure, $report->unplacedPassengers());
+            }
 
             $this->line(sprintf('  %s: %s', $departure->label, $report->headline()));
 

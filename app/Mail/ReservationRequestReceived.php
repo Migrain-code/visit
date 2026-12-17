@@ -28,7 +28,7 @@ class ReservationRequestReceived extends Mailable
             view: 'emails.reservation-request',
             with: [
                 'reservation' => $this->reservation,
-                'adminUrl' => url('/admin/iletisim-talepleri/'.$this->reservation->getKey()),
+                'adminUrl' => route('panel.requests'),
             ],
         );
     }

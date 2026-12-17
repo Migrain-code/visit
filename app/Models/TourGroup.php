@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\GroupStatus;
+use App\Services\Referrals\ReferralCommission;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -23,6 +24,7 @@ class TourGroup extends Model
         'tour_departure_id', 'code', 'name', 'contact_name', 'contact_phone', 'contact_email',
         'pickup_point', 'status', 'departure_vehicle_id', 'is_pinned',
         'total_price', 'paid_amount', 'notes', 'reservation_request_id', 'created_by',
+        'referral_link_id', 'referred_by',
     ];
 
     protected $attributes = [
@@ -61,6 +63,11 @@ class TourGroup extends Model
                 $group->created_by = auth()->id();
             }
         });
+
+        // Linkle gelen grubun ödemesi, yolcu sayısı, durumu ya da turu değişince getirenin
+        // link komisyonu yeniden hesaplanır (işlem bitince: yolcu satırları da yazılmış olur).
+        static::saved(fn (self $group) => ReferralCommission::afterGroupChange($group));
+        static::deleted(fn (self $group) => ReferralCommission::afterGroupChange($group));
 
         static::created(function (self $group) {
             if (str_starts_with((string) $group->code, 'TMP-')) {
@@ -182,6 +189,37 @@ class TourGroup extends Model
         $this->forceFill(['departure_vehicle_id' => null, 'is_pinned' => false])->saveQuietly();
 
         return true;
+    }
+
+    /** Linkle gelen kaydın linki. */
+    public function referralLink(): BelongsTo
+    {
+        return $this->belongsTo(ReferralLink::class);
+    }
+
+    /** Kaydı linkiyle getiren personel. */
+    public function referrer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'referred_by');
+    }
+
+    /**
+     * Ödemesi tamamlanan gruplar (iptal hariç). Tutarı bilinmeyen grup sayılmaz:
+     * ödemenin tamamlandığı söylenemez.
+     */
+    public function scopeFullyPaid(Builder $query): Builder
+    {
+        return $query
+            ->where('status', '!=', GroupStatus::Cancelled->value)
+            ->whereNotNull('total_price')
+            ->whereRaw('coalesce(paid_amount, 0) >= total_price - 0.009');
+    }
+
+    public function getIsFullyPaidAttribute(): bool
+    {
+        return $this->status !== GroupStatus::Cancelled
+            && $this->total_price !== null
+            && (float) $this->paid_amount >= (float) $this->total_price - 0.009;
     }
 
     // ---------- Görünüm yardımcıları ----------

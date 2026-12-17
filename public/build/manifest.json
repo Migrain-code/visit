@@ -171,23 +171,20 @@
     "file": "assets/fa-solid-900-IAB4Droh.woff2",
     "src": "node_modules/@fortawesome/fontawesome-free/webfonts/fa-solid-900.woff2"
   },
-  "resources/css/filament/admin/theme.css": {
-    "file": "assets/theme-DyMfmc5Z.css",
-    "src": "resources/css/filament/admin/theme.css",
-    "isEntry": true,
-    "name": "theme",
-    "names": [
-      "theme.css"
-    ]
-  },
   "resources/js/app.js": {
-    "file": "assets/app-DQIPWEK5.js",
+    "file": "assets/app-80-cQ_mI.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true
   },
+  "resources/js/panel.js": {
+    "file": "assets/panel-BJVkkIqj.js",
+    "name": "panel",
+    "src": "resources/js/panel.js",
+    "isEntry": true
+  },
   "resources/scss/app.scss": {
-    "file": "assets/app-Cy8REXad.css",
+    "file": "assets/app-uJSZVJJs.css",
     "src": "resources/scss/app.scss",
     "isEntry": true,
     "name": "app",
@@ -202,6 +199,15 @@
     "name": "icons",
     "names": [
       "icons.css"
+    ]
+  },
+  "resources/scss/panel.scss": {
+    "file": "assets/panel-XcoTw0tK.css",
+    "src": "resources/scss/panel.scss",
+    "isEntry": true,
+    "name": "panel",
+    "names": [
+      "panel.css"
     ]
   }
 }

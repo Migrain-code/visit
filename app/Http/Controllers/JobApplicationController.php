@@ -6,6 +6,7 @@ use App\Http\Requests\StoreJobApplicationRequest;
 use App\Mail\JobApplicationReceived;
 use App\Models\JobApplication;
 use App\Services\Security\Recaptcha;
+use App\Support\Notifications\Notify;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -21,7 +22,7 @@ class JobApplicationController extends Controller
     {
         return view('job-application', [
             'positions' => JobApplication::POSITIONS,
-            'metaTitle' => 'İş Başvurusu',
+            'metaTitle' => 'Ekibe katıl',
             'metaDescription' => 'Ekibimizde yer almak ister misin? Rehber, şoför, organizasyon ve sosyal medya için başvurunu bırak.',
             'canonical' => route('jobs.create'),
         ]);
@@ -43,6 +44,7 @@ class JobApplicationController extends Controller
         ]);
 
         $this->notify($application);
+        Notify::jobApplied($application);
 
         return redirect()->route('jobs.thanks')->with('application_sent', true);
     }

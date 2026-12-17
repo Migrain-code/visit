@@ -3,7 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\Permission;
-use App\Filament\Pages\SystemCommands;
+use App\Livewire\Panel\SystemCommands;
 use App\Jobs\QueueHeartbeat;
 use App\Jobs\RunConsoleCommand;
 use App\Models\CommandRun;
@@ -133,7 +133,7 @@ class SystemCommandsTest extends TestCase
 
     public function test_super_admin_can_open_the_page(): void
     {
-        $this->actingAs($this->admin())->get(SystemCommands::getUrl())->assertOk()->assertSee('Sistem Komutları');
+        $this->actingAs($this->admin())->get(route('panel.system'))->assertOk()->assertSee('Sistem komutları');
     }
 
     public static function otherPermissions(): array
@@ -151,13 +151,13 @@ class SystemCommandsTest extends TestCase
     #[DataProvider('otherPermissions')]
     public function test_accounts_without_the_settings_permission_cannot_open_the_page(array $permissions): void
     {
-        $this->actingAs($this->user($permissions))->get(SystemCommands::getUrl())->assertForbidden();
-        $this->actingAs($this->user([Permission::SettingsManage]))->get(SystemCommands::getUrl())->assertOk();
+        $this->actingAs($this->user($permissions))->get(route('panel.system'))->assertForbidden();
+        $this->actingAs($this->user([Permission::SettingsManage]))->get(route('panel.system'))->assertOk();
     }
 
     public function test_guests_are_sent_to_login(): void
     {
-        $this->get(SystemCommands::getUrl())->assertRedirect('/admin/login');
+        $this->get(route('panel.system'))->assertRedirect(route('panel.login'));
     }
 
     // ---------- Çalıştırma ----------
@@ -247,8 +247,10 @@ class SystemCommandsTest extends TestCase
         $this->actingAs($this->admin());
 
         Livewire::test(SystemCommands::class)
-            ->callAction('run', arguments: ['key' => 'schedule-list'])
-            ->assertNotified();
+            ->call('ask', 'schedule-list')
+            ->assertSee('schedule:list')
+            ->call('run')
+            ->assertDispatched('toast', message: 'Zamanlanmış görevler tamamlandı.', type: 'ok');
 
         $this->assertDatabaseHas('command_runs', ['command_key' => 'schedule-list', 'status' => CommandRun::SUCCEEDED]);
     }
@@ -258,8 +260,10 @@ class SystemCommandsTest extends TestCase
         $this->actingAs($this->admin());
 
         Livewire::test(SystemCommands::class)
-            ->callAction('run', arguments: ['key' => 'db:wipe'])
-            ->assertNotified('Çalıştırılamadı');
+            ->call('ask', 'db:wipe')
+            ->assertSet('confirmKey', null)
+            ->call('run')
+            ->assertDispatched('toast', type: 'error');
 
         $this->assertDatabaseCount('command_runs', 0);
     }
@@ -283,8 +287,9 @@ class SystemCommandsTest extends TestCase
         });
 
         $page = Livewire::test(SystemCommands::class)
-            ->callAction('run', arguments: ['key' => 'optimize'])
-            ->assertNotified('Önbellekleri oluştur tamamlandı');
+            ->call('ask', 'optimize')
+            ->call('run')
+            ->assertDispatched('toast', message: 'Önbellekleri oluştur tamamlandı.');
 
         $this->assertSame($this->app, Container::getInstance());
         $this->assertSame($this->app, Facade::getFacadeApplication());
@@ -314,8 +319,9 @@ class SystemCommandsTest extends TestCase
         $this->actingAs($this->admin());
 
         Livewire::test(SystemCommands::class)
-            ->callAction('run', arguments: ['key' => 'clear-operations'])
-            ->assertNotified('Test verilerini temizle tamamlandı');
+            ->call('ask', 'clear-operations')
+            ->call('run')
+            ->assertDispatched('toast', message: 'Test verilerini temizle tamamlandı.');
 
         foreach (['passengers', 'tour_groups', 'departure_vehicles', 'tour_commissions', 'tour_ledger_entries'] as $table) {
             $this->assertDatabaseCount($table, 0);
@@ -431,7 +437,7 @@ class SystemCommandsTest extends TestCase
     {
         config(['queue.default' => 'database']);
 
-        $this->actingAs($this->admin())->get(SystemCommands::getUrl())
+        $this->actingAs($this->admin())->get(route('panel.system'))
             ->assertOk()
             ->assertSee('Çalışmıyor')
             ->assertSee('artisan schedule:run', false)
@@ -445,7 +451,7 @@ class SystemCommandsTest extends TestCase
         Heartbeat::beat(Heartbeat::SCHEDULER);
         Heartbeat::beat(Heartbeat::QUEUE);
 
-        $this->actingAs($this->admin())->get(SystemCommands::getUrl())
+        $this->actingAs($this->admin())->get(route('panel.system'))
             ->assertOk()
             ->assertDontSee('Cron kurulumu')
             ->assertDontSee('Çalışmıyor');
@@ -466,9 +472,9 @@ class SystemCommandsTest extends TestCase
     {
         $this->simulateFreshDeploy();
 
-        $this->actingAs($this->admin())->get(SystemCommands::getUrl())
+        $this->actingAs($this->admin())->get(route('panel.system'))
             ->assertOk()
-            ->assertSee('Önce "Veritabanını güncelle" komutunu çalıştırın.', false);
+            ->assertSee('Önce "Veritabanını güncelle"yi çalıştır.', false);
     }
 
     public function test_migrate_from_the_panel_creates_the_missing_table_and_logs_itself(): void
@@ -477,8 +483,9 @@ class SystemCommandsTest extends TestCase
         $this->actingAs($this->admin());
 
         Livewire::test(SystemCommands::class)
-            ->callAction('run', arguments: ['key' => 'migrate'])
-            ->assertNotified();
+            ->call('ask', 'migrate')
+            ->call('run')
+            ->assertDispatched('toast', type: 'ok');
 
         $this->assertTrue(Schema::hasTable('command_runs'), 'migrate tabloyu oluşturmalıydı.');
         // Tabloyu oluşturan çalıştırma, geçmişin ilk kaydı olarak yazılır.
@@ -556,7 +563,7 @@ class SystemCommandsTest extends TestCase
     {
         $this->fakeStorageLink(exists: false, php: false);
 
-        $this->actingAs($this->admin())->get(SystemCommands::getUrl())
+        $this->actingAs($this->admin())->get(route('panel.system'))
             ->assertOk()
             ->assertSee('Kurulu değil', false)
             ->assertSee('ln -s', false);
@@ -566,7 +573,7 @@ class SystemCommandsTest extends TestCase
     {
         $this->fakeStorageLink(exists: true, php: false);
 
-        $this->actingAs($this->admin())->get(SystemCommands::getUrl())
+        $this->actingAs($this->admin())->get(route('panel.system'))
             ->assertOk()
             ->assertDontSee('Kurulu değil', false)
             ->assertDontSee('ln -s', false);
