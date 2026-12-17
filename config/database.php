@@ -58,7 +58,9 @@ return [
             'prefix' => '',
             'prefix_indexes' => true,
             'strict' => true,
-            'engine' => null,
+            // Yeni tablolar her zaman InnoDB: bazı paylaşımlı hostinglerde sunucu varsayılanı MyISAM'dır
+            // (1000 bayt indeks sınırı, işlem ve yabancı anahtar yok). DB_ENGINE= (boş) sunucu varsayılanına bırakır.
+            'engine' => env('DB_ENGINE', 'InnoDB') ?: null,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 (PHP_VERSION_ID >= 80500 ? Mysql::ATTR_SSL_CA : PDO::MYSQL_ATTR_SSL_CA) => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
@@ -78,7 +80,9 @@ return [
             'prefix' => '',
             'prefix_indexes' => true,
             'strict' => true,
-            'engine' => null,
+            // Yeni tablolar her zaman InnoDB: bazı paylaşımlı hostinglerde sunucu varsayılanı MyISAM'dır
+            // (1000 bayt indeks sınırı, işlem ve yabancı anahtar yok). DB_ENGINE= (boş) sunucu varsayılanına bırakır.
+            'engine' => env('DB_ENGINE', 'InnoDB') ?: null,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 (PHP_VERSION_ID >= 80500 ? Mysql::ATTR_SSL_CA : PDO::MYSQL_ATTR_SSL_CA) => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],

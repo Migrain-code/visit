@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -45,6 +46,10 @@ return new class extends Migration
             });
         }
 
+        // Önceki deneme indeksi ekleyemeden yarıda kaldıysa (MyISAM'da "key too long") tablo var ama indeksi yok.
+        $this->repairHalfCreated('notifications', ['notifiable_type', 'notifiable_id']);
+        $this->repairHalfCreated('push_subscriptions', ['endpoint'], unique: true);
+
         if (! Schema::hasTable('notifications')) {
             Schema::create('notifications', function (Blueprint $table) {
                 $table->uuid('id')->primary();
@@ -68,6 +73,26 @@ return new class extends Migration
                 $table->timestamps();
             });
         }
+    }
+
+    /**
+     * Yarım kalmış tablo: boşsa silinir ve aşağıda baştan kurulur; doluysa eksik indeks eklenir.
+     *
+     * @param  list<string>  $columns
+     */
+    private function repairHalfCreated(string $table, array $columns, bool $unique = false): void
+    {
+        if (! Schema::hasTable($table) || Schema::hasIndex($table, $columns, $unique ? 'unique' : null)) {
+            return;
+        }
+
+        if (DB::table($table)->doesntExist()) {
+            Schema::drop($table);
+
+            return;
+        }
+
+        Schema::table($table, fn (Blueprint $blueprint) => $unique ? $blueprint->unique($columns) : $blueprint->index($columns));
     }
 
     public function down(): void

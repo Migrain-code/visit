@@ -182,7 +182,7 @@ Yetki yöneticisi süper yöneticiyi düzenleyemez; kimse kendini silemez. Testt
 cd ~/Desktop/projelerim/visit
 php artisan serve --port=8010        # site: http://127.0.0.1:8010  panel: /panel (giriş /giris)
 npm run build                        # SCSS/JS değişince (public/build depoya dahil)
-php vendor/bin/phpunit               # 455 test, hepsi geçiyor
+php vendor/bin/phpunit               # 459 test, hepsi geçiyor
 ```
 
 - **Yerel yönetici:** `admin@example.com` / `password` (süper yönetici). Canlıda zayıf parolayla hesap
@@ -256,6 +256,12 @@ offcanvas) + SCSS (site) · panel kendi SCSS'i (`panel.scss`; Tailwind yok) · F
 - `composer.json` değişince canlıya `vendor/` gider (`composer install --no-dev -o --no-scripts` temiz kopyada);
   geçişte `bootstrap/cache/{packages,services}.php` silinir (kendiliğinden yeniden oluşur).
 - MySQL için `DB_HOST=localhost`. cPanel `AddHandler application/x-httpd-alt-php82` satırı eklenmemeli.
+- **Canlı MySQL'in varsayılan motoru MyISAM** (1000 bayt indeks sınırı, işlem/yabancı anahtar yok). Bu yüzden
+  `config/database.php` `engine` = `DB_ENGINE` (varsayılan InnoDB), `AppServiceProvider` `Schema::defaultStringLength(191)`,
+  `2026_12_17_000000_convert_tables_to_innodb` InnoDB olmayan tabloları çevirir. Yarıda kalan göç tekrar çalışabilmeli
+  (`hasColumn/hasTable` korumaları; `2026_12_17_000001` yarım `notifications`/`push_subscriptions`'ı onarır).
+  MySQL davranışını denemek için paylaşımlı sunucuya değil, scratchpad'de `mysqld --no-defaults --initialize-insecure`
+  ile açılan geçici örneğe (`--port=3399 --default-storage-engine=MyISAM`) bağlan.
 - İş başvurusu özgeçmişleri **özel diske** (`storage/app/private/job-applications`) yazılır; indirme
   `admin.job-application.cv` rotası (yetki denetimli).
 

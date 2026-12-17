@@ -29,6 +29,7 @@ use Illuminate\Queue\Worker;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
@@ -79,6 +80,9 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Carbon::setLocale(config('app.locale'));
+
+        // Eski MySQL/MariaDB ve MyISAM indeks sınırları (767/1000 bayt) için: utf8mb4'te 191 × 4 = 764 bayt.
+        Schema::defaultStringLength(191);
 
         $this->registerPolicies();
 
