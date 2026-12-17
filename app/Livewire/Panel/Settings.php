@@ -66,7 +66,7 @@ class Settings extends PanelPage
             'operasyon' => ['label' => 'Operasyon', 'fields' => [
                 'pickup_points' => ['label' => 'Biniş noktaları', 'type' => 'textarea', 'max' => 1000, 'help' => 'Her satıra bir nokta. Yolcu eklerken ve sitedeki katılım formunda seçilir.'],
                 'auto_allocate_hours' => ['label' => 'Otomatik yerleştirme (kalkışa kaç saat kala)', 'type' => 'number', 'min' => 0, 'max' => 720, 'placeholder' => '48', 'help' => 'Araçsız gruplar bu süre kala boş koltuklara kendiliğinden yerleşir. 0 = kapalı.'],
-                'referral_link_days' => ['label' => 'Kayıt linki süresi (gün)', 'type' => 'number', 'min' => 1, 'max' => \App\Models\ReferralLink::MAX_DAYS, 'placeholder' => (string) \App\Models\ReferralLink::DEFAULT_DAYS, 'super' => true, 'help' => 'Personelin oluşturduğu kayıt linki bu kadar gün geçerlidir (tur kalkınca da biter). Değiştirince bütün linklere uygulanır. Yalnız süper yönetici değiştirir.'],
+                'referral_link_hours' => ['label' => 'Kayıt linki süresi (saat)', 'type' => 'number', 'min' => 1, 'max' => \App\Models\ReferralLink::MAX_HOURS, 'placeholder' => (string) \App\Models\ReferralLink::DEFAULT_HOURS, 'super' => true, 'help' => 'Personelin oluşturduğu kayıt linki bu kadar saat geçerlidir (tur kalkınca da biter). Örnek: 6 = 6 saat, 24 = 1 gün, 72 = 3 gün, 168 = 1 hafta. Değiştirince bütün linklere uygulanır. Yalnız süper yönetici değiştirir.'],
             ]],
             'seo' => ['label' => 'SEO', 'fields' => [
                 'meta_title' => ['label' => 'Ana sayfa başlığı (Google)', 'max' => 70],

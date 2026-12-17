@@ -16,9 +16,12 @@ use Livewire\Attributes\Url;
  * tamamlanan yolcuları ve kazandığı link komisyonunu görür.
  *
  * Personel yalnız kendi linklerini görür; süper yönetici herkesinkini (kişiye göre süzer).
- * Linkin süresi ayarlardadır (ReferralLink::days()); kontenjanı (en çok kaç talep) linki açan
- * personel seçer. Personel başına tur başına tek geçerli link; kontenjan dolunca yenisi açılabilir.
+ * Linkin süresi ayarlardadır (ReferralLink::hours(), saat); kontenjanı (en çok kaç talep) linki
+ * açan personel seçer. Personel başına tur başına tek geçerli link; kontenjan dolunca yenisi açılabilir.
  * "Talep" kutusuna dokununca o linkten gelen talepler açılır.
+ *
+ * Silinen link listeden kalkar ve kayıt almaz; linkten gelen talepler, gruplar ve komisyon durur,
+ * üstteki toplamlar da onları saymaya devam eder.
  */
 class Links extends PanelPage
 {
@@ -39,6 +42,10 @@ class Links extends PanelPage
     /** Talepleri açık olan link (pencerede listelenir). */
     #[Locked]
     public ?int $requestsFor = null;
+
+    /** Silinmesi onay bekleyen link. */
+    #[Locked]
+    public ?int $deletingId = null;
 
     /** Az önce oluşturulan (ya da zaten var olan) link: listede vurgulanır. */
     #[Locked]
@@ -120,6 +127,28 @@ class Links extends PanelPage
         $this->requestsFor = null;
     }
 
+    public function confirmDelete(int $id): void
+    {
+        $this->deletingId = (int) $this->scope()->findOrFail($id)->getKey();
+    }
+
+    public function cancelDelete(): void
+    {
+        $this->deletingId = null;
+    }
+
+    /** Link yalnız listeden kalkar (yumuşak silme); linkten gelen kayıtlar ve komisyon durur. */
+    public function delete(): void
+    {
+        $link = $this->scope()->findOrFail((int) $this->deletingId);
+        $link->delete();
+
+        $this->deletingId = null;
+        $this->requestsFor = $this->requestsFor === $link->getKey() ? null : $this->requestsFor;
+        $this->highlightId = $this->highlightId === $link->getKey() ? null : $this->highlightId;
+        $this->toast('Link silindi. Linkten gelen kayıtlar duruyor.');
+    }
+
     private function scope(): Builder
     {
         $query = ReferralLink::query();
@@ -131,10 +160,15 @@ class Links extends PanelPage
         return $this->staffId ? $query->where('user_id', $this->staffId) : $query;
     }
 
-    /** @return Collection<int, ReferralLink> */
+    /**
+     * Silinenler dahil linkler (toplamlar onları da sayar; listede görünmezler).
+     *
+     * @return Collection<int, ReferralLink>
+     */
     private function links(): Collection
     {
         return $this->scope()
+            ->withTrashed()
             ->with(['departure:id,title,starts_at,status,is_public,image,price,referral_commission', 'user:id,name,is_active'])
             ->withCount('requests')
             ->withSum('requests as request_people', 'people_count')
@@ -155,7 +189,8 @@ class Links extends PanelPage
     {
         $user = $this->user();
         $all = $this->links();
-        [$active, $expired] = $all->partition(fn (ReferralLink $link) => $link->is_active);
+        $listed = $all->reject(fn (ReferralLink $link) => $link->trashed());
+        [$active, $expired] = $listed->partition(fn (ReferralLink $link) => $link->is_active);
         $shown = $this->tab === 'dolan' ? $expired : $active;
 
         $totals = [
@@ -169,7 +204,7 @@ class Links extends PanelPage
 
         $mine = $all->where('user_id', $user->getKey())->filter(fn (ReferralLink $l) => $l->is_active)->pluck('tour_departure_id')->all();
         $tours = TourDeparture::query()->bookable()->ordered()->get(['id', 'title', 'starts_at', 'referral_commission']);
-        $openLink = $this->requestsFor ? $all->firstWhere('id', $this->requestsFor) : null;
+        $openLink = $this->requestsFor ? $listed->firstWhere('id', $this->requestsFor) : null;
 
         return $this->page('livewire.panel.links', [
             'shown' => $shown,
@@ -181,6 +216,8 @@ class Links extends PanelPage
                 'badge' => in_array($tour->id, $mine, true) ? 'Linkin var' : null,
             ])->values()->all(),
             'openLink' => $openLink,
+            'deleting' => $this->deletingId ? $listed->firstWhere('id', $this->deletingId) : null,
+            'deletedCount' => $all->count() - $listed->count(),
             'linkRequests' => $openLink
                 ? $openLink->requests()->latest('id')->limit(100)->get(['id', 'name', 'phone', 'people_count', 'status', 'assigned_to', 'created_at'])
                 : collect(),
@@ -192,10 +229,10 @@ class Links extends PanelPage
             'tours' => $tours,
             'maxQuota' => ReferralLink::MAX_QUOTA,
             'toursWithLink' => $mine,
-            'days' => ReferralLink::days(),
+            'duration' => ReferralLink::durationLabel(),
             'isSuper' => $user->isSuperAdmin(),
             'staff' => $user->isSuperAdmin()
-                ? User::query()->whereIn('id', ReferralLink::query()->select('user_id'))->ordered()->get(['id', 'name'])
+                ? User::query()->whereIn('id', ReferralLink::withTrashed()->select('user_id'))->ordered()->get(['id', 'name'])
                 : collect(),
         ], $user->isSuperAdmin() ? 'Kayıt linkleri' : 'Linklerim');
     }

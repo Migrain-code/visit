@@ -219,7 +219,7 @@ class ReferralLinkTest extends TestCase
 
         $this->get(route('join', ['tur' => $tour->id, 'ref' => 'yok12345678']))->assertOk()->assertSee('Bu bağlantının süresi doldu');
 
-        $this->travel(ReferralLink::DEFAULT_DAYS + 1)->days();
+        $this->travel(ReferralLink::DEFAULT_HOURS + 1)->hours();
         $this->assertFalse($link->fresh()->isActive());
 
         $this->app->forgetScopedInstances();
@@ -265,17 +265,20 @@ class ReferralLinkTest extends TestCase
 
         // Ayarlar yetkisi olan yönetici değiştiremez.
         $this->actingAs($this->staff([Permission::SettingsManage]));
-        Livewire::test(Settings::class)->set('tab', 'operasyon')->set('data.referral_link_days', '30')->call('save')->assertHasNoErrors();
-        $this->assertNull(Setting::query()->where('key', 'referral_link_days')->value('value'));
-        $this->get(route('panel.settings', ['bolum' => 'operasyon']))->assertOk()->assertSee('Kayıt linki süresi');
+        Livewire::test(Settings::class)->set('tab', 'operasyon')->set('data.referral_link_hours', '30')->call('save')->assertHasNoErrors();
+        $this->assertNull(Setting::query()->where('key', 'referral_link_hours')->value('value'));
+        $this->get(route('panel.settings', ['bolum' => 'operasyon']))->assertOk()->assertSee('Kayıt linki süresi (saat)');
 
         $this->actingAs($this->admin());
-        Livewire::test(Settings::class)->set('data.referral_link_days', '0')->call('save')->assertHasErrors('data.referral_link_days');
-        Livewire::test(Settings::class)->set('data.referral_link_days', '2')->call('save')->assertHasNoErrors();
+        Livewire::test(Settings::class)->set('data.referral_link_hours', '0')->call('save')->assertHasErrors('data.referral_link_hours');
+        Livewire::test(Settings::class)->set('data.referral_link_hours', (string) (ReferralLink::MAX_HOURS + 1))->call('save')->assertHasErrors('data.referral_link_hours');
+        Livewire::test(Settings::class)->set('data.referral_link_hours', '6')->call('save')->assertHasNoErrors();
         Setting::flush();
 
-        $this->assertSame(2, ReferralLink::days());
-        $this->travel(3)->days();
+        $this->assertSame(6, ReferralLink::hours());
+        $this->assertSame('6 saat', ReferralLink::durationLabel());
+        $this->assertTrue($link->fresh()->isActive());
+        $this->travel(7)->hours();
         $this->assertFalse($link->fresh()->isActive(), 'kısalan süre eski linklere de uygulanır');
 
         // Süresi dolunca aynı tur için yeni link açılabilir.
@@ -496,5 +499,115 @@ class ReferralLinkTest extends TestCase
 
         $this->actingAs($this->admin());
         Livewire::test(Links::class)->call('openRequests', $link->id)->assertSee('0533 444 55 66');
+    }
+
+    // ---------- Saatlik süre ----------
+
+    public function test_remaining_time_is_shown_in_days_hours_and_minutes(): void
+    {
+        Setting::set('referral_link_hours', '50');
+        $link = ReferralLink::forStaff($this->guide(), $this->tour());
+
+        $this->assertSame('2 gün 2 saat kaldı', $link->fresh()->remaining_label);
+        $this->travel(2)->hours();
+        $this->assertSame('2 gün kaldı', $link->fresh()->remaining_label);
+        $this->travel(47)->hours();
+        $this->assertSame('1 saat kaldı', $link->fresh()->remaining_label);
+        $this->travel(20)->minutes();
+        $this->assertSame('40 dk kaldı', $link->fresh()->remaining_label);
+        $this->travel(41)->minutes();
+        $this->assertSame('Süresi doldu', $link->fresh()->remaining_label);
+
+        $this->assertSame('7 gün', ReferralLink::durationLabel(168));
+        $this->assertSame('36 saat', ReferralLink::durationLabel(36));
+    }
+
+    public function test_old_day_setting_becomes_hours_when_the_database_is_updated(): void
+    {
+        Setting::set('referral_link_days', '3');
+        $migration = require database_path('migrations/2026_12_21_000001_add_soft_delete_and_hours_to_referral_links.php');
+
+        $migration->up();
+        $migration->up(); // tekrar çalışmaya dayanıklı
+        Setting::flush();
+
+        $this->assertSame('72', Setting::query()->where('key', 'referral_link_hours')->value('value'));
+        $this->assertFalse(Setting::query()->where('key', 'referral_link_days')->exists());
+        $this->assertSame(72, ReferralLink::hours());
+    }
+
+    // ---------- Silme ----------
+
+    public function test_deleting_a_link_hides_it_but_keeps_its_requests_groups_and_commission(): void
+    {
+        Mail::fake();
+
+        $tour = $this->tour(['referral_commission' => 100]);
+        $ahmet = $this->guide(['name' => 'Ahmet Yıldız']);
+        $link = ReferralLink::forStaff($ahmet, $tour);
+        $this->join($link)->assertRedirect(route('contact.thanks'));
+        $request = ReservationRequest::query()->sole();
+
+        $group = TourGroup::query()->create(['tour_departure_id' => $tour->id, 'name' => 'Linkli', 'referral_link_id' => $link->id, 'referred_by' => $ahmet->id, 'total_price' => 2000]);
+        $group->passengers()->createMany([['first_name' => 'Ayşe', 'last_name' => 'Yılmaz'], ['first_name' => 'Can', 'last_name' => 'Demir']]);
+        $group->refreshPassengerCount();
+        $group->update(['paid_amount' => 2000]);
+        $this->assertSame(200.0, (float) TourCommission::query()->where('user_id', $ahmet->id)->value('amount'));
+
+        $this->actingAs($ahmet);
+        Livewire::test(Links::class)
+            ->call('confirmDelete', $link->id)
+            ->assertSee('Link silinsin mi?')
+            ->assertSee('1 talep')
+            ->call('cancelDelete')
+            ->assertDontSee('Link silinsin mi?');
+        $this->assertNotSoftDeleted($link);
+
+        Livewire::test(Links::class)
+            ->call('confirmDelete', $link->id)
+            ->call('delete')
+            ->assertDispatched('toast', message: 'Link silindi. Linkten gelen kayıtlar duruyor.')
+            ->assertSee('Geçerli (0)')->assertSee('Biten (0)')
+            ->assertDontSee($link->code)
+            // Toplamlar silineni de sayar: kazanç kaybolmaz.
+            ->assertSee('200 ₺')->assertSee('silinen 1 link dahil');
+
+        $this->assertSoftDeleted($link);
+        $this->assertSame($link->id, $request->fresh()->referral_link_id);
+        $this->assertSame($link->id, $group->fresh()->referral_link_id);
+        $this->assertSame($link->id, $group->fresh()->referralLink?->id, 'grup silinen linki geçmiş olarak görür');
+        $this->assertSame(200.0, (float) TourCommission::query()->where('user_id', $ahmet->id)->value('amount'));
+
+        // Silinen link kayıt almaz; aynı tur için yenisi açılabilir.
+        $this->app->forgetScopedInstances();
+        $this->get(route('join', ['tur' => $tour->id, 'ref' => $link->code]))->assertOk()
+            ->assertSee('Bu bağlantı artık kullanılmıyor')->assertDontSee('data-join-form', false);
+        $this->join($link, ['name' => 'Geç Gelen'])
+            ->assertRedirect(route('join', ['tur' => $tour->id]))
+            ->assertSessionHasErrors(['ref' => 'Davet bağlantısı artık kullanılmıyor. Bilgilerin duruyor; formu yeniden gönderirsen kaydın normal şekilde alınır.']);
+        $this->assertSame(1, ReservationRequest::count());
+
+        $this->actingAs($ahmet);
+        Livewire::test(Links::class)->call('openCreate', $tour->id)->call('create')->assertDispatched('toast', message: 'Link hazır. Kopyala ya da paylaş.');
+        $this->assertSame(1, ReferralLink::count());
+        $this->assertSame(2, ReferralLink::withTrashed()->count());
+    }
+
+    public function test_staff_delete_only_their_own_links_and_the_super_admin_any(): void
+    {
+        $tour = $this->tour();
+        $ahmet = $this->guide(['name' => 'Ahmet Yıldız']);
+        $link = ReferralLink::forStaff($ahmet, $tour);
+
+        $this->actingAs($this->registrar(['name' => 'Elif Kaya']));
+        $this->assertThrows(
+            fn () => Livewire::test(Links::class)->call('confirmDelete', $link->id),
+            \Illuminate\Database\Eloquent\ModelNotFoundException::class,
+        );
+        $this->assertNotSoftDeleted($link);
+
+        $this->actingAs($this->admin());
+        Livewire::test(Links::class)->call('confirmDelete', $link->id)->call('delete')->assertHasNoErrors();
+        $this->assertSoftDeleted($link);
     }
 }

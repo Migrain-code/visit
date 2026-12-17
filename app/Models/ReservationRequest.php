@@ -75,7 +75,7 @@ class ReservationRequest extends Model
     /** Talep bir personelin kayıt linkinden geldiyse o link. */
     public function referralLink(): BelongsTo
     {
-        return $this->belongsTo(ReferralLink::class);
+        return $this->belongsTo(ReferralLink::class)->withTrashed();
     }
 
     /** Linkiyle bu kaydı getiren personel. */

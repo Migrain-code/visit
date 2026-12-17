@@ -146,9 +146,15 @@ Yetki yöneticisi süper yöneticiyi düzenleyemez; kimse kendini silemez. Testt
 - **Linkten gelenler:** karttaki "talep" kutusu `openRequests` penceresini açar (son 100 talep, durum, Ara/WhatsApp).
   Telefon yalnız talep yöneticisine ya da talep o kişiye atanmışsa görünür; başkasının linki açılamaz (`scope()`).
   Kart döngüsünde Livewire özelliğiyle aynı adlı değişken kullanma (`$quota` gölgeleme hatası yaşandı → `$cap`).
-- **Süre:** tabloda yok; `created_at + setting('referral_link_days', 7)` ve tur kalkınca/kayda kapanınca ya da sahibi
-  kapatılınca biter (`isActive`). Ayar Site ayarları → Operasyon'da, `'super' => true`: yalnız süper yönetici kaydeder
-  (`Settings::superOnlyKeys`). Değişince bütün linklere uygulanır.
+- **Silme (yumuşak, `deleted_at`):** karttaki çöp kutusu → onay penceresi (`confirmDelete/delete`, sahibi ya da süper
+  yönetici). Link listeden kalkar ve kayıt almaz (sitede `removed` → "Bu bağlantı artık kullanılmıyor"); talepler, gruplar,
+  komisyon (`referred_by`'dan hesaplanır) durur, üstteki toplamlar silinenleri de sayar ("silinen N link dahil").
+  Site/talep/grup ilişkileri `withTrashed()`; `generateCode` silinenlerin kodunu da benzersiz sayar.
+- **Süre (SAAT):** tabloda yok; `created_at + setting('referral_link_hours', 168)` (`ReferralLink::hours()`,
+  `durationLabel()` "7 gün"/"36 saat", kalan süre "2 gün 5 saat / 5 saat / 40 dk kaldı", yukarı yuvarlanır) ve tur
+  kalkınca/kayda kapanınca ya da sahibi kapatılınca biter (`isActive`). Ayar Site ayarları → Operasyon'da, `'super' => true`:
+  yalnız süper yönetici kaydeder (`Settings::superOnlyKeys`). Değişince bütün linklere uygulanır. Eski `referral_link_days`
+  göç `2026_12_21_000001` ile gün × 24 saate çevrildi.
 - **Site:** geçerli ref → linkin turu açılır (`?tur=` yok sayılır), tarayıcı başına bir "açılma" (oturum anahtarı),
   form gizli `ref` taşır. Geçersiz/süresi dolmuş → `referral-expired` görünümü (200, noindex) + normal forma düğme.
   Gönderimde süresi dolmuşsa `StoreReservationRequest` hata + `redirect` = `/katil?tur=X` (girdiler korunur).
@@ -193,7 +199,7 @@ Yetki yöneticisi süper yöneticiyi düzenleyemez; kimse kendini silemez. Testt
 cd ~/Desktop/projelerim/visit
 php artisan serve --port=8010        # site: http://127.0.0.1:8010  panel: /panel (giriş /giris)
 npm run build                        # SCSS/JS değişince (public/build depoya dahil)
-php vendor/bin/phpunit               # 464 test, hepsi geçiyor
+php vendor/bin/phpunit               # 468 test, hepsi geçiyor
 ```
 
 - **Yerel yönetici:** `admin@example.com` / `password` (süper yönetici). Canlıda zayıf parolayla hesap

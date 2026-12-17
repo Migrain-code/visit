@@ -17,7 +17,7 @@
             <div style="display:flex;flex-direction:column;gap:6px;min-width:0">
                 <span style="font-size:13px;color:rgba(255,255,255,.72);font-weight:600">{{ $isSuper && ! $staffId ? 'Linklerden gelen komisyon (herkes)' : 'Linklerden gelen komisyon' }}</span>
                 <span style="font-size:34px;font-weight:800;letter-spacing:-.02em;line-height:1">{{ money_label($totals['earned']) }}</span>
-                <span style="font-size:13px;color:rgba(255,255,255,.72)">Ödemesi tamamlanan {{ $totals['paid'] }} yolcu</span>
+                <span style="font-size:13px;color:rgba(255,255,255,.72)">Ödemesi tamamlanan {{ $totals['paid'] }} yolcu{{ $deletedCount > 0 ? ' · silinen '.$deletedCount.' link dahil' : '' }}</span>
             </div>
             <div class="p-grid3">
                 <div class="p-glass"><span>Açılma</span><strong>{{ $totals['clicks'] }}</strong></div>
@@ -59,7 +59,10 @@
                         <span class="p-card__title">{{ $tour?->title ?? 'Silinmiş tur' }}</span>
                         <span class="p-card__sub">{{ $tour?->starts_at?->translatedFormat('j M D') }}@if ($isSuper) · {{ $isMine ? 'Sen' : $link->user?->name }}@endif</span>
                     </div>
-                    <span @class(['p-tag', 'p-tag--ok' => $link->is_active, 'p-tag--warn' => $link->end_reason === 'full'])>{{ $link->is_active ? $link->remaining_label : $link->end_label }}</span>
+                    <div class="p-card__tools">
+                        <span @class(['p-tag', 'p-tag--ok' => $link->is_active, 'p-tag--warn' => $link->end_reason === 'full'])>{{ $link->is_active ? $link->remaining_label : $link->end_label }}</span>
+                        <button type="button" class="p-iconbtn p-iconbtn--sm p-iconbtn--quiet" wire:click="confirmDelete({{ $link->id }})" aria-label="{{ $tour?->title }} linkini sil"><x-panel.icon name="trash" :size="16" /></button>
+                    </div>
                 </div>
 
                 <div class="p-linkbox">
@@ -122,7 +125,7 @@
             <form class="p-sheet__panel" wire:submit="create">
                 <div class="p-sheet__grip"></div>
                 <div class="p-sheet__head">
-                    <div><h2 class="p-sheet__title" id="link-title">Yeni link</h2><p class="p-sheet__sub">Linkten gelen talep sana düşer; grubun ödemesi tamamlanınca turun link komisyonu sana yazılır. Linkler {{ $days }} gün geçerli.</p></div>
+                    <div><h2 class="p-sheet__title" id="link-title">Yeni link</h2><p class="p-sheet__sub">Linkten gelen talep sana düşer; grubun ödemesi tamamlanınca turun link komisyonu sana yazılır. Linkler {{ $duration }} geçerli.</p></div>
                     <button type="button" class="p-iconbtn p-iconbtn--sm" wire:click="closeCreate" aria-label="Kapat"><x-panel.icon name="x" :size="16" /></button>
                 </div>
 
@@ -147,6 +150,25 @@
                     <button type="submit" class="p-btn p-btn--sun" wire:loading.attr="disabled" wire:target="create"><x-panel.icon name="link" :size="18" />Link oluştur</button>
                 </div>
             </form>
+        </div>
+    @endif
+
+    {{-- Link silme onayı --}}
+    @if ($deleting)
+        <div class="p-sheet" role="alertdialog" aria-modal="true" aria-labelledby="del-title" aria-describedby="del-text" x-data x-on:keydown.escape.window="$wire.cancelDelete()">
+            <div class="p-sheet__backdrop" wire:click="cancelDelete"></div>
+            <div class="p-sheet__panel">
+                <div class="p-sheet__grip"></div>
+                <div class="p-sheet__head">
+                    <div><h2 class="p-sheet__title" id="del-title">Link silinsin mi?</h2><p class="p-sheet__sub">{{ $deleting->departure?->title ?? 'Silinmiş tur' }} · {{ preg_replace('#^https?://#', '', $deleting->url) }}</p></div>
+                    <button type="button" class="p-iconbtn p-iconbtn--sm" wire:click="cancelDelete" aria-label="Kapat"><x-panel.icon name="x" :size="16" /></button>
+                </div>
+                <div class="p-note" id="del-text"><x-panel.icon name="info" :size="18" /><span>Link listenden kalkar ve artık kayıt almaz; açan kişi "bağlantı kullanılmıyor" sayfasını görür. Bu linkle gelen <strong>{{ (int) $deleting->requests_count }} talep</strong>, <strong>{{ (int) $deleting->passenger_total }} kayıtlı yolcu</strong> ve komisyonun olduğu gibi kalır.</span></div>
+                <div class="p-sheet__actions">
+                    <button type="button" class="p-btn p-btn--ghost" wire:click="cancelDelete">Vazgeç</button>
+                    <button type="button" class="p-btn p-btn--danger" wire:click="delete" wire:loading.attr="disabled" wire:target="delete"><x-panel.icon name="trash" :size="18" />Linki sil</button>
+                </div>
+            </div>
         </div>
     @endif
 

@@ -1,12 +1,20 @@
 @extends('layouts.app')
 
+@php
+    [$icon, $heading, $lead] = match ($reason ?? null) {
+        'full' => ['users', 'Bu bağlantının kontenjanı doldu', 'Bu davet bağlantısından alınabilecek kayıtlar tamamlandı.'],
+        'removed' => ['link', 'Bu bağlantı artık kullanılmıyor', 'Davet bağlantısı kaldırıldı.'],
+        default => ['clock', 'Bu bağlantının süresi doldu', 'Davet bağlantısı artık geçerli değil.'],
+    };
+@endphp
+
 @section('content')
     <div class="wrap narrow">
         <section class="thanks">
-            <div class="thanks-icon is-sun">@include('partials.icon', ['name' => ($full ?? false) ? 'users' : 'clock', 'size' => 34, 'stroke' => 2.2])</div>
-            <h1>{{ ($full ?? false) ? 'Bu bağlantının kontenjanı doldu' : 'Bu bağlantının süresi doldu' }}</h1>
+            <div class="thanks-icon is-sun">@include('partials.icon', ['name' => $icon, 'size' => 34, 'stroke' => 2.2])</div>
+            <h1>{{ $heading }}</h1>
             <p>
-                {{ ($full ?? false) ? 'Bu davet bağlantısından alınabilecek kayıtlar tamamlandı.' : 'Davet bağlantısı artık geçerli değil.' }}
+                {{ $lead }}
                 @if ($tour)
                     <strong>{{ $tour->title }}</strong> için kaydını katılım formundan yine gönderebilirsin.
                 @else

@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
@@ -17,19 +18,24 @@ use Illuminate\Support\Str;
  * "getiren" olarak onu taşır, ödemesi tamamlanınca turun link komisyonu ona yazılır
  * (App\Services\Referrals\ReferralCommission).
  *
- * Süre tabloda tutulmaz: oluşturulduğu andan itibaren ayarlardaki `referral_link_days`
- * gün geçerlidir (süper yönetici değiştirince bütün linklere uygulanır) ve tur kalkınca ya
+ * Süre tabloda tutulmaz: oluşturulduğu andan itibaren ayarlardaki `referral_link_hours`
+ * saat geçerlidir (süper yönetici değiştirince bütün linklere uygulanır) ve tur kalkınca ya
  * da kayda kapanınca biter. Personel başına tur başına aynı anda tek geçerli link olur.
  *
  * Kontenjan (`quota`): personel linki açarken "en çok kaç talep gelsin" der; o kadar talep
  * gelince link kapanır (boş = sınırsız, eski linkler). Sayılan şey talep, kişi değil.
+ *
+ * Silme yumuşaktır (`deleted_at`): link listeden kalkar ve kayıt almaz; linkten gelen
+ * talepler, gruplar ve komisyon olduğu gibi kalır (komisyon `referred_by`'dan hesaplanır).
  */
 class ReferralLink extends Model
 {
-    /** Ayar girilmediyse link kaç gün geçerli. */
-    public const DEFAULT_DAYS = 7;
+    use SoftDeletes;
 
-    public const MAX_DAYS = 365;
+    /** Ayar girilmediyse link kaç saat geçerli (1 hafta). */
+    public const DEFAULT_HOURS = 168;
+
+    public const MAX_HOURS = 8760;
 
     /** Yeni linkte önerilen ve en çok verilebilen talep kontenjanı. */
     public const DEFAULT_QUOTA = 10;
@@ -42,6 +48,7 @@ class ReferralLink extends Model
         'expired' => 'Süresi doldu',
         'full' => 'Kontenjan doldu',
         'staff' => 'Hesap kapalı',
+        'removed' => 'Silindi',
     ];
 
     protected $fillable = ['code', 'user_id', 'tour_departure_id', 'quota'];
@@ -71,18 +78,26 @@ class ReferralLink extends Model
         return $this->hasMany(TourGroup::class);
     }
 
-    /** Ayarlardaki geçerlilik süresi (gün). */
-    public static function days(): int
+    /** Ayarlardaki geçerlilik süresi (saat). */
+    public static function hours(): int
     {
-        $days = (int) setting('referral_link_days', self::DEFAULT_DAYS);
+        $hours = (int) setting('referral_link_hours', self::DEFAULT_HOURS);
 
-        return $days > 0 ? min($days, self::MAX_DAYS) : self::DEFAULT_DAYS;
+        return $hours > 0 ? min($hours, self::MAX_HOURS) : self::DEFAULT_HOURS;
+    }
+
+    /** "7 gün", "36 saat": tam güne denk geliyorsa gün, değilse saat. */
+    public static function durationLabel(?int $hours = null): string
+    {
+        $hours ??= self::hours();
+
+        return $hours % 24 === 0 ? intdiv($hours, 24).' gün' : $hours.' saat';
     }
 
     /** Linkin biteceği an: süre dolunca ya da tur kalkınca (hangisi önceyse). */
     public function getExpiresAtAttribute(): Carbon
     {
-        $end = $this->created_at->copy()->addDays(self::days());
+        $end = $this->created_at->copy()->addHours(self::hours());
         $start = $this->departure?->starts_at;
 
         return $start && $start->lt($end) ? $start->copy() : $end;
@@ -94,12 +109,13 @@ class ReferralLink extends Model
         return $this->endReason() === null;
     }
 
-    /** Link neden bitti? closed | expired | full | staff; hâlâ geçerliyse null. */
+    /** Link neden bitti? removed | closed | expired | full | staff; hâlâ geçerliyse null. */
     public function endReason(): ?string
     {
         $tour = $this->departure;
 
         return match (true) {
+            $this->trashed() => 'removed',
             $tour === null || ! $tour->is_public || $tour->status !== DepartureStatus::Open || ! $tour->starts_at?->isFuture() => 'closed',
             ! $this->expires_at->isFuture() => 'expired',
             $this->isFull() => 'full',
@@ -130,7 +146,7 @@ class ReferralLink extends Model
         return $this->quota === null ? null : max(0, $this->quota - $this->requestTotal());
     }
 
-    /** "3 gün kaldı", "5 saat kaldı" */
+    /** "2 gün 5 saat kaldı", "5 saat kaldı", "40 dk kaldı" */
     public function getRemainingLabelAttribute(): string
     {
         $expires = $this->expires_at;
@@ -139,13 +155,22 @@ class ReferralLink extends Model
             return 'Süresi doldu';
         }
 
-        $hours = (int) floor(now()->diffInHours($expires));
+        // Yukarı yuvarlanır: yeni açılan 50 saatlik link "2 gün 2 saat" der, "2 gün 1 saat" değil.
+        $minutes = (int) ceil(now()->diffInMinutes($expires));
 
-        if ($hours < 1) {
-            return 'Son dakikalar';
+        if ($minutes < 60) {
+            return max(1, $minutes).' dk kaldı';
         }
 
-        return $hours < 24 ? $hours.' saat kaldı' : (int) floor($hours / 24).' gün kaldı';
+        $hours = intdiv($minutes, 60);
+
+        if ($hours < 24) {
+            return $hours.' saat kaldı';
+        }
+
+        $rest = $hours % 24;
+
+        return intdiv($hours, 24).' gün'.($rest > 0 ? ' '.$rest.' saat' : '').' kaldı';
     }
 
     public function getUrlAttribute(): string
@@ -156,7 +181,7 @@ class ReferralLink extends Model
     /** Süresi dolmamış linkler (tur ve personel denetimi ayrıca isActive ile). */
     public function scopeUnexpired(Builder $query): Builder
     {
-        return $query->where('created_at', '>', now()->subDays(self::days()));
+        return $query->where('created_at', '>', now()->subHours(self::hours()));
     }
 
     /** Personelin bu tur için hâlâ geçerli (süresi ve kontenjanı dolmamış) linki. */
@@ -190,7 +215,7 @@ class ReferralLink extends Model
 
         do {
             $code = $name.random_int(10000000, 99999999);
-        } while (static::query()->where('code', $code)->exists());
+        } while (static::withTrashed()->where('code', $code)->exists()); // silinenin kodu da benzersiz sütunda durur
 
         return $code;
     }

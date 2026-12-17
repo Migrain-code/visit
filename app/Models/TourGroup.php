@@ -194,7 +194,7 @@ class TourGroup extends Model
     /** Linkle gelen kaydın linki. */
     public function referralLink(): BelongsTo
     {
-        return $this->belongsTo(ReferralLink::class);
+        return $this->belongsTo(ReferralLink::class)->withTrashed();
     }
 
     /** Kaydı linkiyle getiren personel. */

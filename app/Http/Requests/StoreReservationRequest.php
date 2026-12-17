@@ -104,7 +104,7 @@ class StoreReservationRequest extends FormRequest
         }
 
         if ($this->referralLink === false) {
-            $this->foundLink = ReferralLink::query()->with(['departure', 'user'])->where('code', (string) $this->input('ref'))->first();
+            $this->foundLink = ReferralLink::withTrashed()->with(['departure', 'user'])->where('code', (string) $this->input('ref'))->first();
             $this->referralLink = $this->foundLink?->isActive() ? $this->foundLink : null;
         }
 
@@ -114,7 +114,11 @@ class StoreReservationRequest extends FormRequest
     /** Geçersiz davet linkiyle gönderilen formda gösterilen açıklama. */
     public static function linkEndedMessage(?string $reason): string
     {
-        $what = $reason === 'full' ? 'Davet bağlantısının kontenjanı doldu.' : 'Davet bağlantısının süresi doldu.';
+        $what = match ($reason) {
+            'full' => 'Davet bağlantısının kontenjanı doldu.',
+            'removed' => 'Davet bağlantısı artık kullanılmıyor.',
+            default => 'Davet bağlantısının süresi doldu.',
+        };
 
         return $what.' Bilgilerin duruyor; formu yeniden gönderirsen kaydın normal şekilde alınır.';
     }

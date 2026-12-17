@@ -51,7 +51,7 @@ class ContactController extends Controller
         $link = null;
 
         if ($request->filled('ref')) {
-            $link = ReferralLink::query()->with(['departure', 'user'])->where('code', (string) $request->query('ref'))->first();
+            $link = ReferralLink::withTrashed()->with(['departure', 'user'])->where('code', (string) $request->query('ref'))->first();
             $tour = $link ? $tours->firstWhere('id', $link->tour_departure_id) : null;
 
             if (! $link || ! $tour || ! $link->isActive()) {
@@ -82,13 +82,17 @@ class ContactController extends Controller
     protected function expired(?TourDeparture $tour, ?string $reason = null): Response
     {
         $bookable = $tour && TourDeparture::query()->bookable()->whereKey($tour->getKey())->exists();
-        $full = $reason === 'full';
+        [$title, $meta] = match ($reason) {
+            'full' => ['Bağlantının kontenjanı doldu', 'Bu kayıt bağlantısının kontenjanı doldu.'],
+            'removed' => ['Bağlantı artık kullanılmıyor', 'Bu kayıt bağlantısı artık kullanılmıyor.'],
+            default => ['Bağlantının süresi doldu', 'Bu kayıt bağlantısının süresi doldu.'],
+        };
 
         return response()->view('referral-expired', [
             'tour' => $bookable ? $tour : null,
-            'full' => $full,
-            'metaTitle' => $full ? 'Bağlantının kontenjanı doldu' : 'Bağlantının süresi doldu',
-            'metaDescription' => ($full ? 'Bu kayıt bağlantısının kontenjanı doldu.' : 'Bu kayıt bağlantısının süresi doldu.').' Katılım formundan kaydını yine de gönderebilirsin.',
+            'reason' => $reason,
+            'metaTitle' => $title,
+            'metaDescription' => $meta.' Katılım formundan kaydını yine de gönderebilirsin.',
             'canonical' => route('join'),
             'robots' => 'noindex, follow',
         ]);
@@ -131,23 +135,25 @@ class ContactController extends Controller
             'user_agent' => substr((string) $request->userAgent(), 0, 500),
         ];
 
-        // Kontenjanlı linkte aynı anda gelen iki form kontenjanı aşmasın: satır kilitlenip yeniden sayılır.
-        $reservation = $link
+        // Kontenjanlı linkte aynı anda gelen iki form kontenjanı aşmasın: satır kilitlenip yeniden sayılır
+        // (bu arada silinen link de kayıt almaz).
+        [$reservation, $ended] = $link
             ? DB::transaction(function () use ($link, $data) {
-                $locked = ReferralLink::query()->lockForUpdate()->find($link->getKey());
+                $locked = ReferralLink::withTrashed()->lockForUpdate()->find($link->getKey());
+                $ended = match (true) {
+                    $locked === null || $locked->trashed() => 'removed',
+                    $locked->isFull() => 'full',
+                    default => null,
+                };
 
-                if (! $locked || $locked->isFull()) {
-                    return null;
-                }
-
-                return ReservationRequest::query()->create($data);
+                return [$ended ? null : ReservationRequest::query()->create($data), $ended];
             })
-            : ReservationRequest::query()->create($data);
+            : [ReservationRequest::query()->create($data), null];
 
         if (! $reservation) {
             return redirect()->route('join', ['tur' => $link->tour_departure_id])
                 ->withInput($request->except(['ref', 'kvkk', Recaptcha::FIELD]))
-                ->withErrors(['ref' => StoreReservationRequest::linkEndedMessage('full')]);
+                ->withErrors(['ref' => StoreReservationRequest::linkEndedMessage($ended)]);
         }
 
         $this->notify($reservation);
