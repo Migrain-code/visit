@@ -7,6 +7,7 @@ use App\Livewire\Panel\PanelPage;
 use App\Models\TourDeparture;
 use App\Models\User;
 use App\Services\Media\WebpConverter;
+use App\Support\Maps\MapLocation;
 use App\Support\Notifications\Notify;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
@@ -38,7 +39,8 @@ class Form extends PanelPage
 
     public string $quota = '';
 
-    public string $meetingPoint = '';
+    /** @var array<int, array{name: string, time: string, map: string, link: string}> Buluşma noktaları, sırasıyla. */
+    public array $meetingPoints = [];
 
     public string $status = 'open';
 
@@ -90,7 +92,9 @@ class Form extends PanelPage
             $this->price = $tour->price !== null ? rtrim(rtrim((string) $tour->price, '0'), '.') : '';
             $this->referralCommission = $tour->referral_commission !== null ? rtrim(rtrim((string) $tour->referral_commission, '0'), '.') : '';
             $this->quota = (string) ($tour->quota ?? '');
-            $this->meetingPoint = (string) $tour->meeting_point;
+            $this->meetingPoints = collect($tour->meeting_point_list)->map(fn (array $p) => [
+                'name' => $p['name'], 'time' => (string) $p['time'], 'map' => (string) $p['map'], 'link' => (string) $p['link'],
+            ])->all();
             $this->status = $tour->status->value;
             $this->isPublic = (bool) $tour->is_public;
             $this->badge = (string) $tour->badge;
@@ -109,11 +113,15 @@ class Form extends PanelPage
             $this->notes = (string) $tour->notes;
         } else {
             $this->authorize('create', TourDeparture::class);
-            $this->meetingPoint = (string) setting('default_meeting_point', '');
+            $this->meetingPoints = [self::blankPoint((string) setting('default_meeting_point', ''))];
         }
 
         if ($this->program === []) {
             $this->program = [['time' => '', 'title' => '', 'text' => '']];
+        }
+
+        if ($this->meetingPoints === []) {
+            $this->meetingPoints = [self::blankPoint()];
         }
     }
 
@@ -126,6 +134,34 @@ class Form extends PanelPage
     {
         unset($this->program[$index]);
         $this->program = array_values($this->program) ?: [['time' => '', 'title' => '', 'text' => '']];
+    }
+
+    private static function blankPoint(string $name = ''): array
+    {
+        return ['name' => $name, 'time' => '', 'map' => '', 'link' => ''];
+    }
+
+    public function addMeetingPoint(): void
+    {
+        if (count($this->meetingPoints) < TourDeparture::MEETING_POINTS_MAX) {
+            $this->meetingPoints[] = self::blankPoint();
+        }
+    }
+
+    public function removeMeetingPoint(int $index): void
+    {
+        unset($this->meetingPoints[$index]);
+        $this->meetingPoints = array_values($this->meetingPoints) ?: [self::blankPoint()];
+        $this->resetValidation('meetingPoints.*');
+    }
+
+    /** Noktayı bir üste taşır (aracın uğrama sırası). */
+    public function moveMeetingPointUp(int $index): void
+    {
+        if ($index > 0 && isset($this->meetingPoints[$index], $this->meetingPoints[$index - 1])) {
+            [$this->meetingPoints[$index - 1], $this->meetingPoints[$index]] = [$this->meetingPoints[$index], $this->meetingPoints[$index - 1]];
+            $this->resetValidation('meetingPoints.*');
+        }
     }
 
     public function removeImage(): void
@@ -204,7 +240,19 @@ class Form extends PanelPage
             'price' => ['nullable', 'numeric', 'min:0', 'max:9999999'],
             'referralCommission' => ['nullable', 'numeric', 'min:0', 'max:999999'],
             'quota' => ['nullable', 'integer', 'min:1', 'max:999'],
-            'meetingPoint' => ['nullable', 'string', 'max:255'],
+            'meetingPoints' => ['array', 'max:'.TourDeparture::MEETING_POINTS_MAX],
+            'meetingPoints.*.name' => ['nullable', 'required_with:meetingPoints.*.time,meetingPoints.*.map,meetingPoints.*.link', 'string', 'max:150'],
+            'meetingPoints.*.time' => ['nullable', 'date_format:H:i'],
+            'meetingPoints.*.map' => ['nullable', 'string', 'max:4000', function (string $attribute, $value, \Closure $fail) {
+                if (filled($value) && ! MapLocation::embedSrc($value) && ! MapLocation::coordinates($value)) {
+                    $fail('Google Haritalar → Paylaş → "Haritayı yerleştir" kodunu (iframe) ya da koordinatı (41.02, 40.52) yapıştır.');
+                }
+            }],
+            'meetingPoints.*.link' => ['nullable', 'string', 'max:500', function (string $attribute, $value, \Closure $fail) {
+                if (filled($value) && ! MapLocation::link($value)) {
+                    $fail('Google Haritalar\'dan "Bağlantıyı kopyala" ile aldığın adresi yapıştır (https://maps.app.goo.gl/…).');
+                }
+            }],
             'status' => ['required', Rule::enum(DepartureStatus::class)],
             'badge' => ['nullable', 'string', 'max:40'],
             'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp,gif', 'max:8192'],
@@ -227,14 +275,17 @@ class Form extends PanelPage
     {
         return [
             'title' => 'tur adı', 'date' => 'kalkış günü', 'time' => 'kalkış saati', 'endsOn' => 'dönüş günü',
-            'price' => 'fiyat', 'referralCommission' => 'link komisyonu', 'quota' => 'kontenjan', 'meetingPoint' => 'kalkış yeri', 'photo' => 'görsel',
+            'price' => 'fiyat', 'referralCommission' => 'link komisyonu', 'quota' => 'kontenjan', 'meetingPoints.*.time' => 'alınış saati', 'photo' => 'görsel',
             'shortDescription' => 'kısa açıklama', 'description' => 'açıklama', 'guideId' => 'rehber',
         ];
     }
 
     protected function messages(): array
     {
-        return ['endsOn.after_or_equal' => 'Dönüş günü kalkış gününden önce olamaz.'];
+        return [
+            'endsOn.after_or_equal' => 'Dönüş günü kalkış gününden önce olamaz.',
+            'meetingPoints.*.name.required_with' => 'Noktanın adını yaz (ör. Rize Merkez · Belediye önü).',
+        ];
     }
 
     public function save()
@@ -251,13 +302,25 @@ class Form extends PanelPage
             $this->photo = null;
         }
 
+        // Buluşma noktaları: adı boş satırlar atılır; harita kodu yalnız Google adresi (ya da koordinat) olarak saklanır.
+        $points = collect($data['meetingPoints'])
+            ->map(fn (array $p) => [
+                'name' => trim((string) ($p['name'] ?? '')),
+                'time' => $this->nullable($p['time'] ?? ''),
+                'map' => self::normalizeMap($p['map'] ?? null),
+                'link' => MapLocation::link($p['link'] ?? null),
+            ])
+            ->filter(fn (array $p) => $p['name'] !== '')
+            ->values()->all();
+
         $tour->fill([
             'title' => $data['title'],
             'starts_at' => Carbon::createFromFormat('Y-m-d H:i', $data['date'].' '.$data['time']),
             'ends_on' => filled($data['endsOn']) ? $data['endsOn'] : null,
             'price' => filled($data['price']) ? $data['price'] : null,
             'quota' => filled($data['quota']) ? (int) $data['quota'] : null,
-            'meeting_point' => $this->nullable($data['meetingPoint']),
+            'meeting_point' => $points[0]['name'] ?? null,
+            'meeting_points' => $points ?: null,
             'status' => $data['status'],
             'is_public' => $this->isPublic,
             'badge' => $this->nullable($data['badge']),
@@ -304,6 +367,18 @@ class Form extends PanelPage
         $this->flash('Tur kaydedildi.');
 
         return $this->redirectRoute('panel.tours.show', $tour, navigate: false);
+    }
+
+    /** Yapıştırılan harita kodundan saklanacak değer: Google yerleştirme adresi ya da "enlem,boylam". */
+    private static function normalizeMap(?string $value): ?string
+    {
+        if ($src = MapLocation::embedSrc($value)) {
+            return $src;
+        }
+
+        $coords = MapLocation::coordinates($value);
+
+        return $coords ? sprintf('%.6f,%.6f', $coords[0], $coords[1]) : null;
     }
 
     public function delete()

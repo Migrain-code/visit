@@ -38,6 +38,14 @@
                     <span class="p-small p-muted">{{ $total ? 'Yolcuya dokun, bindi olarak işaretlensin.' : ($vehicle ? 'Bu araçta henüz yolcu yok.' : 'Gösterilecek yolcu yok.') }}</span>
                 </div>
             </section>
+            @if ($canShare)
+                <section class="p-section" style="padding-top:12px" wire:ignore wire:key="share-{{ $vehicle->id }}">
+                    @include('tracking.partials.share', ['url' => route('panel.location'), 'vehicle' => $vehicle, 'live' => $live, 'opensAt' => $opensAt])
+                </section>
+            @endif
+            <section class="p-section" style="padding-top:12px">
+                <a class="p-btn p-btn--white p-btn--block" href="{{ route('panel.tours.map', $tour) }}"><x-panel.icon name="map" :size="18" />Canlı harita</a>
+            </section>
             <section class="p-section p-hidden-mobile" style="padding-top:12px">
                 <a class="p-btn p-btn--white p-btn--block" href="{{ route('admin.manifest', $tour) }}" target="_blank" rel="noopener"><x-panel.icon name="download" :size="18" />Yolcu listesini indir (PDF)</a>
             </section>

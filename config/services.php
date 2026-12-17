@@ -49,6 +49,22 @@ return [
         'timeout' => (int) env('RECAPTCHA_TIMEOUT', 5),
     ],
 
+    /*
+     * SMS: yolcu ve şoför girişi için tek seferlik kod (/yolculugum, /sofor).
+     *   SMS_DRIVER=netgsm → Netgsm OTP servisi (hesapta OTP paketi olmalı)
+     *   SMS_DRIVER=log    → gönderilmez, günlüğe yazılır; yalnız geliştirmede çalışır (kod ekranda görünür)
+     * Canlıda Netgsm bilgileri girilmezse kodla giriş kapalı kalır.
+     */
+    'sms' => [
+        'driver' => env('SMS_DRIVER', 'log'),
+    ],
+
+    'netgsm' => [
+        'usercode' => env('NETGSM_USERCODE'),   // abone numarası (850xxxxxxx)
+        'password' => env('NETGSM_PASSWORD'),   // "API kullanıcısı" türündeki alt kullanıcının şifresi
+        'header' => env('NETGSM_HEADER'),       // onaylı mesaj başlığı (3-11 karakter)
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

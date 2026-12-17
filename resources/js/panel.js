@@ -266,3 +266,29 @@ document.addEventListener('click', async (event) => {
         window.prompt('Bağlantıyı kopyala:', data.url);
     }
 });
+
+// ---------------------------------------------------------------- canlı takip
+// Harita ve konum paylaşımı ayrı bir dosyadadır (Leaflet ~150 KB): yalnız o ekranlarda iner.
+// Livewire ekranı yeniden çizince yeni gelen öğeler de bağlanır.
+const TRACK_SELECTOR = '[data-track]:not([data-track-ready]), [data-share-location]:not([data-share-ready])';
+let trackModule = null;
+let trackQueued = false;
+
+function bindTracking() {
+    trackQueued = false;
+    if (!document.querySelector(TRACK_SELECTOR)) return;
+    trackModule ??= import('./track.js');
+    trackModule.then((m) => m.initTracking()).catch(() => toast('Harita yüklenemedi. Sayfayı yenile.', 'danger'));
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bindTracking);
+} else {
+    bindTracking();
+}
+
+new MutationObserver(() => {
+    if (trackQueued) return;
+    trackQueued = true;
+    setTimeout(bindTracking, 60);
+}).observe(document.documentElement, { childList: true, subtree: true });

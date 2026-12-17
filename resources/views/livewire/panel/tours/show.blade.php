@@ -67,6 +67,7 @@
                     <a class="p-action" href="{{ route('panel.groups.create', ['tur' => $tour->id]) }}" style="background:#ffc530;border-color:#ffc530;font-weight:800"><x-panel.icon name="plus" :size="22" />Yolcu ekle</a>
                 @endcan
                 <a class="p-action" href="{{ route('panel.tours.vehicles', $tour) }}"><x-panel.icon name="bus" :size="22" />Araçlar</a>
+                <a class="p-action" href="{{ route('panel.tours.map', $tour) }}"><x-panel.icon name="map" :size="22" />Canlı harita</a>
                 <a class="p-action" href="{{ route('admin.manifest', $tour) }}" target="_blank" rel="noopener"><x-panel.icon name="clipboard" :size="22" />Yolcu listesi</a>
                 @can('commission', $tour)
                     <button type="button" class="p-action" wire:click="openCommission"><x-panel.icon name="user-plus" :size="22" />Komisyon</button>
@@ -102,13 +103,13 @@
                         <div class="p-row__main"><span style="font-size:14px;font-weight:700">{{ $guide->name }}</span><span class="p-row__meta">Rehber</span></div>
                     </div>
                 @endforeach
-                @if ($tour->meeting_point)
+                @foreach ($tour->meeting_point_list as $point)
                     <div class="p-list__row" style="padding:12px 0">
                         <span class="p-num p-num--soft"><x-panel.icon name="pin" /></span>
-                        <div class="p-row__main"><span style="font-size:14px;font-weight:700">{{ $tour->meeting_point }}</span><span class="p-row__meta">Buluşma noktası</span></div>
-                        @if ($tour->maps_url)<a class="p-link" href="{{ $tour->maps_url }}" target="_blank" rel="noopener">Harita</a>@endif
+                        <div class="p-row__main"><span style="font-size:14px;font-weight:700">{{ $point['name'] }}</span><span class="p-row__meta">{{ $loop->first ? 'Ana kalkış noktası' : 'Buluşma noktası' }}@if ($point['time']) · {{ $point['time'] }}@endif</span></div>
+                        @if ($point['directions'])<a class="p-link" href="{{ $point['directions'] }}" target="_blank" rel="noopener">Yol tarifi</a>@endif
                     </div>
-                @endif
+                @endforeach
             </div>
 
             @if ($canEdit)

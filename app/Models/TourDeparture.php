@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\DepartureStatus;
 use App\Enums\GroupStatus;
+use App\Support\Maps\MapLocation;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -23,9 +24,12 @@ class TourDeparture extends Model
     protected $fillable = [
         'title', 'image', 'image_alt', 'gallery', 'badge', 'short_description', 'description',
         'program', 'included', 'excluded', 'requirements',
-        'code', 'starts_at', 'ends_on', 'meeting_point', 'price', 'referral_commission', 'quota',
+        'code', 'starts_at', 'ends_on', 'meeting_point', 'meeting_points', 'price', 'referral_commission', 'quota',
         'guide_id', 'status', 'is_public', 'is_featured', 'sort_order', 'notes', 'allocated_at', 'created_by',
     ];
+
+    /** Tur başına en çok buluşma noktası. */
+    public const MEETING_POINTS_MAX = 10;
 
     /** Tur başına en çok galeri görseli (kapak hariç). */
     public const GALLERY_MAX = 30;
@@ -53,6 +57,7 @@ class TourDeparture extends Model
             'is_public' => 'boolean',
             'is_featured' => 'boolean',
             'gallery' => 'array',
+            'meeting_points' => 'array',
             'allocated_at' => 'datetime',
             'program' => 'array',
             'included' => 'array',
@@ -435,12 +440,51 @@ class TourDeparture extends Model
         return ((int) $this->starts_at->copy()->startOfDay()->diffInDays($this->ends_on->copy()->startOfDay()) + 1).' gün';
     }
 
-    /** Buluşma noktası için yol tarifi (Google Haritalar araması). */
+    /**
+     * Buluşma noktaları, sırasıyla (ilk nokta ana kalkış yeri). Eski turlarda tek satırlık
+     * `meeting_point` tek nokta olur. Her noktada sayfada gösterilecek harita (`embed`, yoksa null)
+     * ve "Yol tarifi" adresi (`directions`) hazırdır.
+     *
+     * @return array<int, array{name: string, time: ?string, map: ?string, link: ?string, embed: ?string, directions: ?string}>
+     */
+    public function getMeetingPointListAttribute(): array
+    {
+        $points = collect((array) $this->meeting_points)
+            ->filter(fn ($p) => is_array($p) && trim((string) ($p['name'] ?? '')) !== '')
+            ->values();
+
+        if ($points->isEmpty() && filled($this->meeting_point)) {
+            $points = collect([['name' => (string) $this->meeting_point]]);
+        }
+
+        return $points->map(function (array $p) {
+            $name = trim((string) $p['name']);
+            $map = filled($p['map'] ?? null) ? (string) $p['map'] : null;
+            $link = filled($p['link'] ?? null) ? (string) $p['link'] : null;
+
+            return [
+                'name' => $name,
+                'time' => filled($p['time'] ?? null) ? (string) $p['time'] : null,
+                'map' => $map,
+                'link' => $link,
+                'embed' => MapLocation::embedFor($map, $link),
+                'directions' => MapLocation::directionsFor($link, $map, $name),
+            ];
+        })->all();
+    }
+
+    /** Biniş seçenekleri: turun buluşma noktaları; tanımlı değilse ayarlardaki biniş noktaları. */
+    public function getPickupOptionsAttribute(): array
+    {
+        $names = collect((array) $this->meeting_points)->pluck('name')->map(fn ($n) => trim((string) $n))->filter()->unique()->values()->all();
+
+        return $names !== [] ? $names : pickup_points();
+    }
+
+    /** Ana buluşma noktası için yol tarifi. */
     public function getMapsUrlAttribute(): ?string
     {
-        return filled($this->meeting_point)
-            ? 'https://www.google.com/maps/search/?api=1&query='.rawurlencode((string) $this->meeting_point)
-            : null;
+        return $this->meeting_point_list[0]['directions'] ?? null;
     }
 
     /** Doluluk yüzdesi (0-100); kontenjan bilinmiyorsa null. */

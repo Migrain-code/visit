@@ -68,7 +68,7 @@ class ContactController extends Controller
             'referral' => $link,
             'selectedTour' => $selected,
             'tours' => $tours->take(10)->values(),
-            'pickupPoints' => pickup_points(),
+            'pickupPoints' => $selected?->pickup_options ?? pickup_points(),
             'metaTitle' => $selected ? 'Katılım formu · '.$selected->title : 'Katılım formu',
             'metaDescription' => 'Turuna kaydol; arkadaşlarını aynı formda ekle, aynı araçta yolculuk edin.',
             'canonical' => route('join'),

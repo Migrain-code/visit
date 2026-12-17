@@ -39,6 +39,8 @@
         'whatsapp' => '<path d="M4 20l1.3-3.9A8 8 0 1 1 8 19z"/>',
         'edit' => '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
         'share' => '<path d="M12 3v13M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>',
+        'map' => '<path d="M9 4L3 6.5v13L9 17l6 3 6-2.5v-13L15 7z"/><path d="M9 4v13M15 7v13"/>',
+        'locate' => '<path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/>',
         'pin' => '<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
         'briefcase' => '<rect x="3" y="7" width="18" height="13" rx="3"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>',
         'flag' => '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',

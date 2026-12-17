@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Panel\LocationController;
 use App\Http\Controllers\Panel\LogoutController;
 use App\Http\Controllers\Panel\PushSubscriptionController;
 use App\Http\Controllers\PwaController;
@@ -31,6 +32,9 @@ Route::prefix('panel')->name('panel.')->middleware(['auth', 'panel.access'])->gr
     Route::livewire('/turlar/{tour}/araclar', Panel\Tours\Vehicles::class)->whereNumber('tour')->name('tours.vehicles');
     Route::livewire('/turlar/{tour}/yoklama', Panel\Tours\RollCall::class)->whereNumber('tour')->name('tours.rollcall');
     Route::livewire('/turum', Panel\Tours\RollCall::class)->name('my-tour');
+    Route::livewire('/turlar/{tour}/harita', Panel\Tours\LiveMap::class)->whereNumber('tour')->name('tours.map');
+    Route::get('/turlar/{tour}/harita/veri', [LocationController::class, 'tour'])->whereNumber('tour')->middleware(['throttle:location', 'cache.headers:no_store,private'])->name('tours.map.data');
+    Route::post('/konum', [LocationController::class, 'store'])->middleware('throttle:location')->name('location');
 
     Route::livewire('/yolcu-ekle', Panel\Groups\Form::class)->name('groups.create');
     Route::livewire('/gruplar', Panel\Groups\Index::class)->name('groups');

@@ -217,3 +217,11 @@ if (! function_exists('pickup_points')) {
         return array_values(array_unique(array_filter(array_map('trim', preg_split('/\R/u', $raw) ?: []))));
     }
 }
+
+if (! function_exists('phone_login_enabled')) {
+    /** Telefona kodla giriş (Yolculuğum, Şoför) açık mı: SMS gönderici hazırsa. */
+    function phone_login_enabled(): bool
+    {
+        return app(\App\Services\Sms\SmsSender::class)->ready();
+    }
+}

@@ -1,4 +1,12 @@
 {
+  "__commonjsHelpers-CqkleIqs.js": {
+    "file": "assets/_commonjsHelpers-CqkleIqs.js",
+    "name": "_commonjsHelpers"
+  },
+  "_preload-helper-I4rgV-VL.js": {
+    "file": "assets/preload-helper-I4rgV-VL.js",
+    "name": "preload-helper"
+  },
   "node_modules/@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-cyrillic-ext-400-normal.woff": {
     "file": "assets/plus-jakarta-sans-cyrillic-ext-400-normal-Dbdydbkh.woff",
     "src": "node_modules/@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-cyrillic-ext-400-normal.woff"
@@ -171,20 +179,62 @@
     "file": "assets/fa-solid-900-IAB4Droh.woff2",
     "src": "node_modules/@fortawesome/fontawesome-free/webfonts/fa-solid-900.woff2"
   },
+  "node_modules/leaflet/dist/images/layers-2x.png": {
+    "file": "assets/layers-2x-Bpkbi35X.png",
+    "src": "node_modules/leaflet/dist/images/layers-2x.png"
+  },
+  "node_modules/leaflet/dist/images/layers.png": {
+    "file": "assets/layers-BWBAp2CZ.png",
+    "src": "node_modules/leaflet/dist/images/layers.png"
+  },
+  "node_modules/leaflet/dist/images/marker-icon.png": {
+    "file": "assets/marker-icon-hN30_KVU.png",
+    "src": "node_modules/leaflet/dist/images/marker-icon.png"
+  },
   "resources/js/app.js": {
-    "file": "assets/app-80-cQ_mI.js",
+    "file": "assets/app-g39VrsE1.js",
     "name": "app",
     "src": "resources/js/app.js",
-    "isEntry": true
+    "isEntry": true,
+    "imports": [
+      "_preload-helper-I4rgV-VL.js",
+      "__commonjsHelpers-CqkleIqs.js"
+    ],
+    "dynamicImports": [
+      "resources/js/track.js"
+    ]
   },
   "resources/js/panel.js": {
-    "file": "assets/panel-BJVkkIqj.js",
+    "file": "assets/panel-DV5rgUzz.js",
     "name": "panel",
     "src": "resources/js/panel.js",
-    "isEntry": true
+    "isEntry": true,
+    "imports": [
+      "_preload-helper-I4rgV-VL.js"
+    ],
+    "dynamicImports": [
+      "resources/js/track.js"
+    ]
+  },
+  "resources/js/track.js": {
+    "file": "assets/track-BYoVl_5c.js",
+    "name": "track",
+    "src": "resources/js/track.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "__commonjsHelpers-CqkleIqs.js"
+    ],
+    "css": [
+      "assets/track-CLLlcC51.css"
+    ],
+    "assets": [
+      "assets/layers-BWBAp2CZ.png",
+      "assets/layers-2x-Bpkbi35X.png",
+      "assets/marker-icon-hN30_KVU.png"
+    ]
   },
   "resources/scss/app.scss": {
-    "file": "assets/app-uJSZVJJs.css",
+    "file": "assets/app-DWQjm8ZQ.css",
     "src": "resources/scss/app.scss",
     "isEntry": true,
     "name": "app",
@@ -202,7 +252,7 @@
     ]
   },
   "resources/scss/panel.scss": {
-    "file": "assets/panel-XcoTw0tK.css",
+    "file": "assets/panel-D6Ejw4kr.css",
     "src": "resources/scss/panel.scss",
     "isEntry": true,
     "name": "panel",

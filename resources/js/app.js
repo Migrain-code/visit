@@ -12,6 +12,8 @@ document.addEventListener('DOMContentLoaded', () => {
     installPrompt();
     recaptcha();
     sliders();
+    tracking();
+    resendTimer();
 });
 
 registerServiceWorker();
@@ -369,4 +371,33 @@ function recaptcha() {
                 .finally(send);
         });
     });
+}
+
+/*
+ * Yolculuğum / Şoför: harita ve konum paylaşımı ayrı dosyadadır (Leaflet); yalnız bu
+ * sayfalarda iner.
+ */
+function tracking() {
+    if (!document.querySelector('[data-track], [data-share-location]')) return;
+    import('./track.js').then((m) => m.initTracking()).catch(() => {});
+}
+
+/* Kod ekranı: "Yeni kod (42 sn)" geri sayımı; süre bitince düğme açılır. */
+function resendTimer() {
+    const button = document.querySelector('[data-resend]');
+    if (!button) return;
+
+    let left = Number(button.dataset.wait || 0);
+    if (left <= 0) return;
+
+    const tick = setInterval(() => {
+        left -= 1;
+        if (left <= 0) {
+            clearInterval(tick);
+            button.disabled = false;
+            button.textContent = 'Yeni kod gönder';
+        } else {
+            button.textContent = `Yeni kod (${left} sn)`;
+        }
+    }, 1000);
 }

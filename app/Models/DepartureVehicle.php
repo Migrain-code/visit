@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * Bir tura atanmış araç.
@@ -73,6 +74,17 @@ class DepartureVehicle extends Model
     public function vehicle(): BelongsTo
     {
         return $this->belongsTo(Vehicle::class);
+    }
+
+    /** Canlı konum kayıtları (şoför ya da rehber paylaşınca). */
+    public function positions(): HasMany
+    {
+        return $this->hasMany(VehiclePosition::class);
+    }
+
+    public function latestPosition(): HasOne
+    {
+        return $this->hasOne(VehiclePosition::class)->latestOfMany('recorded_at');
     }
 
     public function guide(): BelongsTo

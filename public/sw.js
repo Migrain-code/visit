@@ -6,7 +6,7 @@
  *    verisi var ve her zaman sunucudan taze gelmelidir.
  * 2) Bildirimler: sunucudan gelen push mesajını gösterir, dokununca ilgili sayfayı açar.
  */
-const VERSION = 'geziyor-v1';
+const VERSION = 'geziyor-v2';
 const OFFLINE_URL = '/offline.html';
 
 self.addEventListener('install', (event) => {

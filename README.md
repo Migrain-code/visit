@@ -9,6 +9,11 @@ telefona **uygulama olarak eklenebilir** (PWA). Panel, kuyrukla çalışan **anl
 - **Tur sayfası (`/tur/{id}-{ad}`):** kapak + galeri görselleri üstte kayar (telefonda parmakla, masaüstünde oklarla), program, dahil olanlar/olmayanlar, buluşma yeri, "Katıl".
 - **Katılım formu (`/katil?tur=ID`):** başvuran + yanında getirdiği arkadaşlar + biniş noktası → panelde "Talepler".
 - **İletişim (`/iletisim`)**, **Ekibe katıl (`/is-basvurusu`)**: form + özgeçmiş → panelde "İş başvuruları".
+- **Yolculuğum (`/yolculugum`):** yolcu kayıtta verdiği telefon numarasına gelen SMS koduyla girer; turunu, aracını,
+  buluşma noktasını, haritada aracının yerini ve "Araç noktana yaklaşık 12 dk uzaklıkta" tahminini görür. Yalnız kendi
+  grubunu görür (grup sorumlusu bütün grubu, diğer yolcu yalnız kendini).
+- **Şoför girişi (`/sofor`):** turun aracına yazılan şoför telefonuyla, SMS koduyla girilir. Şoför durakları (saat ve
+  binecek yolcu SAYISI, isim yok) ve yol tarifini görür, yolculuk günü **"Konumu paylaş"** ile aracın konumunu gönderir.
 
 ## Panel (`/panel`, giriş `/giris`)
 
@@ -17,9 +22,10 @@ Telefonda alt sekme çubuğu, masaüstünde yan menü. Herkes yalnız yetkisi ol
 | Ekran | Ne yapar |
 | --- | --- |
 | **Pano** | "Seni bekleyenler" (araçsız yolcu, aşılan kontenjan, yeni talep/başvuru, girilmemiş komisyon), ayın kasası, turlar, son kayıtlar. Personelde "Merhaba" ekranı + rehberi olduğu tur. |
-| **Turlar** | Yaklaşan / geçmiş / iptal; "Sitedeki sıra" ile ana sayfa sırası; 📌 ile bir turu ana sayfada **öne çıkar** (aynı anda bir tur, listede en üstte). Tur sayfası: özet, gruplar, kasa; komisyon ve gelir/gider girişi; sitede göster/gizle; iptal. Yeni tur / düzenle formu (program, dahil olanlar, kapak görseli + en çok 30 galeri görseli: sırala, kapak yap, kaldır). |
+| **Turlar** | Yaklaşan / geçmiş / iptal; "Sitedeki sıra" ile ana sayfa sırası; 📌 ile bir turu ana sayfada **öne çıkar** (aynı anda bir tur, listede en üstte). Tur sayfası: özet, gruplar, kasa; komisyon ve gelir/gider girişi; sitede göster/gizle; iptal. Yeni tur / düzenle formu (program, dahil olanlar, kapak görseli + en çok 30 galeri görseli: sırala, kapak yap, kaldır; **buluşma noktaları**: her biri için ad, alınış saati, Google Haritalar yerleştirme kodu ve yol tarifi bağlantısı, en çok 10 nokta; tur sayfasında haritasıyla görünür, katılım formunda "Nereden bineceksiniz?" seçeneği olur). |
 | **Araçlar** (tur içinde) | Filodan araç ekle (plaka, şoför, ücret, rehber), "Otomatik yerleştir", "Baştan dağıt", "Geri al", grubu başka araca taşı. |
-| **Yoklama / Turum** | Rehber kendi aracındaki yolcuları "bindi" diye işaretler; tur rehberi ve yöneticiler hepsini görür. |
+| **Yoklama / Turum** | Rehber kendi aracındaki yolcuları "bindi" diye işaretler; tur rehberi ve yöneticiler hepsini görür. Araç rehberi buradan da **konum paylaşabilir** (şoför paylaşmıyorsa). |
+| **Canlı harita** (`/panel/turlar/{id}/harita`) | Turun bütün araçlarının son konumu (kimden, kaç dk önce, kaçı bindi) ve buluşma noktaları; şoföre "konum paylaş" bağlantısını WhatsApp'tan gönder. Tur özetinden, Araçlar'dan ve Turum'dan açılır. |
 | **Yolcu ekle** | Turu seç, yolcu kartlarını gir → grup olur. Talepten açılınca ("Gruba dönüştür") başvuran ve arkadaşları hazır gelir. |
 | **Gruplar** | Arama (ad, telefon, TC, grup), tur filtresi, açılır kart (Ara · Düzenle · Ödeme al). Kayıt personeli yalnız kendi girdiklerini görür. |
 | **Talepler** | Yeni / Arandı / Kayıt oldu; Ara · WhatsApp'tan yaz · **Gruba dönüştür**; personele ata (bildirim gider), not. |
@@ -86,4 +92,15 @@ Kod GitHub'dan "Update from Remote" ile çekilir; `vendor/` elle yüklenir (yeni
 `laravel-notification-channels/webpush`); `public/build` depoya dahildir.
 `.env`'de `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL` (https'li gerçek adres), DB, `ADMIN_EMAIL`/`ADMIN_PASSWORD`,
 `MAIL_*` ve `VAPID_SUBJECT` / `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY`.
+**SMS kodu (Yolculuğum / Şoför):** Netgsm'de **OTP SMS paketi** ve onaylı bir **başlık** gerekir. Netgsm panelinde bir
+API alt kullanıcısı açılır (gerekirse sunucunun IP'si izin listesine yazılır), `.env`'e `SMS_DRIVER=netgsm`,
+`NETGSM_USERCODE` (abone numarası), `NETGSM_PASSWORD` (alt kullanıcı şifresi), `NETGSM_HEADER` (başlık) girilir,
+sonra panelden "Tüm önbellekleri temizle" → "Önbellekleri oluştur". Bunlar girilmeden canlıda kodla giriş kapalıdır ve
+sitede "Yolculuğum" bağlantısı görünmez. Bir numaraya 60 sn'de bir, günde en çok 6 kod gider; kayıtsız numaraya SMS gitmez.
+
+**Canlı takip ne zaman çalışır:** turun ilk alınış saatinden 3 saat önce açılır, dönüş günü sonunda kapanır. Konum
+yalnız paylaşan telefonda sayfa AÇIKKEN gider (tarayıcı uygulaması arka planda konum gönderemez; ekran açık tutulur).
+Süre tahmini kuş uçuşu mesafe × 1,3 ÷ aracın son 10 dk'daki ortalama hızıdır (30–80 km/sa); buluşma noktasında
+harita kodu ya da koordinat yoksa süre hesaplanamaz. Konumlar 2 gün sonra her gece silinir. Harita OpenStreetMap'tir.
+
 Cron satırını eski paneldeki Sistem Komutları sayfası verir (`schedule:run`, her dakika). Kuyruk bu zamanlayıcının içinde çalışır.

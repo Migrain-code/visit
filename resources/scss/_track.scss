@@ -1,0 +1,74 @@
+// Canlı takip: harita işaretleri ve konum paylaşma kartı. Site (Yolculuğum, Şoför) ve panel
+// (Canlı harita, Turum) aynı dosyayı kullanır: app.scss ve panel.scss içine alınır.
+$trk-navy: #0d2544;
+$trk-sun: #ffc530;
+$trk-sky: #0d7de0;
+$trk-green: #18a058;
+$trk-muted: #5b6678;
+$trk-line: #e3e7ec;
+
+.trk { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.trk-map {
+    position: relative; z-index: 0; width: 100%; height: 300px; border-radius: 20px; overflow: hidden; border: 1px solid $trk-line; background: #e9eef3;
+    @media (min-width: 992px) { height: 420px; }
+    &.is-tall { height: 420px; @media (min-width: 992px) { height: 560px; } }
+    &[hidden] { display: none; }
+}
+.trk-status {
+    display: flex; gap: 10px; align-items: flex-start; padding: 14px 16px; border-radius: 18px; font-size: 14px; line-height: 1.5; font-weight: 600;
+    background: #fff; border: 1px solid $trk-line; color: $trk-muted;
+    &::before { content: ''; width: 10px; height: 10px; border-radius: 50%; margin-top: 6px; flex: none; background: #b9c1cc; }
+    &[data-tone='info'] { background: #e8f2fd; border-color: #cfe3fa; color: #0a4f93; &::before { background: $trk-sky; animation: trk-pulse 1.6s ease-out infinite; } }
+    &[data-tone='ok'] { background: #e6f5ec; border-color: #c9ead6; color: #137a43; &::before { background: $trk-green; } }
+    &[data-tone='warn'] { background: #fff4e0; border-color: #f2d9a6; color: #8a4b00; &::before { background: #e08a00; } }
+    &.is-big { font-size: 16px; font-weight: 700; }
+}
+.trk-updated { font-size: 12px; color: $trk-muted; padding: 0 4px; min-height: 1em; }
+
+@keyframes trk-pulse { 0% { box-shadow: 0 0 0 0 rgba($trk-sky, .55); } 100% { box-shadow: 0 0 0 9px rgba($trk-sky, 0); } }
+
+// Leaflet işaretleri (divIcon: görsel dosyası gerekmez)
+.trk-icon { background: none; border: 0; }
+.trk-bus {
+    width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    background: $trk-navy; color: #fff; border: 3px solid #fff; box-shadow: 0 4px 14px rgba($trk-navy, .35);
+    &.is-mine { background: $trk-sky; }
+    &.is-stale { background: #8a94a3; }
+    svg { width: 20px; height: 20px; }
+}
+.trk-stop {
+    width: 30px; height: 30px; border-radius: 50% 50% 50% 4px; transform: rotate(-45deg); display: flex; align-items: center; justify-content: center;
+    background: $trk-sun; color: $trk-navy; border: 2px solid #fff; box-shadow: 0 3px 10px rgba($trk-navy, .25);
+    > span { transform: rotate(45deg); font: 800 12px/1 'Plus Jakarta Sans', system-ui, sans-serif; }
+    &.is-mine { width: 36px; height: 36px; background: $trk-green; color: #fff; }
+}
+.leaflet-tooltip.trk-tip {
+    padding: 4px 8px; border-radius: 9px; border: 0; background: #fff; color: $trk-navy; font: 700 12px/1.3 'Plus Jakarta Sans', system-ui, sans-serif;
+    box-shadow: 0 3px 10px rgba($trk-navy, .18); white-space: nowrap;
+    small { display: block; font-weight: 600; color: $trk-muted; font-size: 11px; }
+    &::before { display: none; }
+}
+.trk-map .leaflet-control-attribution { font-size: 10px; }
+
+// Konum paylaşma kartı
+.trk-share {
+    display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 22px; background: #fff; border: 1px solid $trk-line; color: $trk-navy; min-width: 0;
+    &__head { display: flex; gap: 12px; align-items: flex-start; min-width: 0; }
+    &__dot { width: 12px; height: 12px; margin-top: 5px; border-radius: 50%; background: #b9c1cc; flex: none; }
+    &__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; strong { font-size: 16px; font-weight: 800; } small { font-size: 13px; line-height: 1.45; color: $trk-muted; } }
+    &__btn {
+        display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 54px; border: 0; border-radius: 16px; cursor: pointer;
+        background: $trk-sun; color: $trk-navy; font: inherit; font-size: 16px; font-weight: 800;
+        &.is-stop { background: #fdecea; color: #b3261e; }
+        &[hidden] { display: none; }
+        &:disabled { opacity: .6; cursor: default; }
+    }
+    &__hint { margin: 0; font-size: 12px; line-height: 1.5; color: $trk-muted; }
+    &.is-on { border-color: #c9ead6; background: #f3fbf6; .trk-share__dot { background: $trk-green; animation: trk-pulse-green 1.6s ease-out infinite; } }
+    &.is-error { border-color: #f5c6c0; .trk-share__dot { background: #c0392b; } }
+}
+@keyframes trk-pulse-green { 0% { box-shadow: 0 0 0 0 rgba($trk-green, .55); } 100% { box-shadow: 0 0 0 9px rgba($trk-green, 0); } }
+
+@media (prefers-reduced-motion: reduce) {
+    .trk-status[data-tone='info']::before, .trk-share.is-on .trk-share__dot { animation: none; }
+}

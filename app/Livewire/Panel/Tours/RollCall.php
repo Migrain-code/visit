@@ -3,9 +3,11 @@
 namespace App\Livewire\Panel\Tours;
 
 use App\Enums\DepartureStatus;
+use App\Http\Controllers\Panel\LocationController;
 use App\Livewire\Panel\PanelPage;
 use App\Models\Passenger;
 use App\Models\TourDeparture;
+use App\Services\Tracking\Tracking;
 use Illuminate\Database\Eloquent\Builder;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
@@ -119,6 +121,7 @@ class RollCall extends PanelPage
         $waitingCount = $seesAll ? $tour->groups()->seatHolding()->whereNull('departure_vehicle_id')->count() : 0;
 
         $days = (int) now()->startOfDay()->diffInDays($tour->starts_at->copy()->startOfDay(), false);
+        $vehicle?->setRelation('departure', $tour);
 
         return $this->page('livewire.panel.tours.rollcall', [
             'tour' => $tour,
@@ -130,6 +133,9 @@ class RollCall extends PanelPage
             'pct' => $passengers->count() ? round($boarded * 100 / $passengers->count()) : 0,
             'seesAll' => $seesAll,
             'waitingCount' => $waitingCount,
+            'canShare' => $vehicle && LocationController::canShare($this->user(), $vehicle),
+            'live' => Tracking::isLive($tour),
+            'opensAt' => Tracking::window($tour)[0],
             'when' => match (true) {
                 $days < 0 => 'Tur başladı',
                 $days === 0 => 'Bugün '.$tour->starts_at->format('H:i').' kalkış',

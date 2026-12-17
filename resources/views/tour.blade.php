@@ -171,17 +171,30 @@
                     </section>
                 @endif
 
-                @if ($tour->meeting_point)
-                    <section class="tour-section">
-                        <h2>Buluşma noktası</h2>
-                        <div class="meet-card">
-                            <div class="meet-map" aria-hidden="true"><span class="meet-pin">@include('partials.icon', ['name' => 'pin', 'size' => 22, 'stroke' => 2])</span></div>
-                            <div class="meet-body">
-                                <span class="meet-text"><strong>{{ $tour->meeting_point }}</strong><small>Kalkıştan 15 dk önce orada ol · {{ $tour->starts_at->format('H:i') }}</small></span>
-                                @if ($tour->maps_url)
-                                    <a class="btn btn-soft btn-sm" href="{{ $tour->maps_url }}" target="_blank" rel="noopener">Yol tarifi</a>
-                                @endif
-                            </div>
+                @php $points = $tour->meeting_point_list; @endphp
+                @if ($points !== [])
+                    <section class="tour-section" data-section="meeting">
+                        <h2>{{ count($points) > 1 ? 'Buluşma noktaları' : 'Buluşma noktası' }}</h2>
+                        <div class="meet-list">
+                            @foreach ($points as $point)
+                                @php $time = $point['time'] ?? ($loop->first ? $tour->starts_at->format('H:i') : null); @endphp
+                                <div class="meet-card">
+                                    @if ($point['embed'])
+                                        <div class="meet-map has-embed"><iframe src="{{ $point['embed'] }}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="{{ $point['name'] }} haritası" allowfullscreen></iframe></div>
+                                    @elseif ($loop->first)
+                                        <div class="meet-map" aria-hidden="true"><span class="meet-pin">@include('partials.icon', ['name' => 'pin', 'size' => 22, 'stroke' => 2])</span></div>
+                                    @endif
+                                    <div class="meet-body">
+                                        @if (! $point['embed'] && ! $loop->first)
+                                            <span class="meet-dot">@include('partials.icon', ['name' => 'pin', 'size' => 18, 'stroke' => 2])</span>
+                                        @endif
+                                        <span class="meet-text"><strong>{{ $point['name'] }}</strong><small>{{ $time ? ($point['time'] ? 'Alınış '.$time : 'Kalkış '.$time).' · 15 dk önce orada ol' : 'Saat kayıt sırasında bildirilir' }}</small></span>
+                                        @if ($point['directions'])
+                                            <a class="btn btn-soft btn-sm" href="{{ $point['directions'] }}" target="_blank" rel="noopener">Yol tarifi</a>
+                                        @endif
+                                    </div>
+                                </div>
+                            @endforeach
                         </div>
                     </section>
                 @endif

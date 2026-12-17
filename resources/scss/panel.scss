@@ -794,6 +794,9 @@ select.p-input {
 // Talep kartı
 .p-quote { margin: 0; padding: 12px 14px; border-radius: 14px; background: #f8f9fb; font-size: 14px; line-height: 1.5; color: #3d4757; overflow-wrap: anywhere; }
 .p-reqactions { display: grid; grid-template-columns: 1fr 1fr 1.6fr; gap: 8px; .p-btn { height: 46px; border-radius: 13px; font-size: 13px; padding: 0 8px; } }
+// Buluşma noktası harita önizlemesi (tur formu)
+.p-mapframe { border-radius: 14px; overflow: hidden; border: 1px solid $line; background: $ground; iframe { display: block; width: 100%; height: 180px; border: 0; } }
+
 // Kayıt linki kartı
 .p-linkbox {
     display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 12px; border-radius: 14px;
@@ -893,3 +896,6 @@ button.p-notice { font: inherit; text-align: left; width: 100%; cursor: pointer;
     &__body { padding: 0 16px 14px; display: flex; flex-direction: column; gap: 8px; }
 }
 .p-output { margin: 0; max-height: 360px; overflow: auto; padding: 12px; border-radius: 12px; background: #0b1424; color: #e6ebf2; font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+// Canlı takip (harita işaretleri, konum paylaşma kartı): sitede de aynı dosya.
+@import 'track';

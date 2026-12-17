@@ -20,6 +20,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Geziyor Panel">
+    <link rel="icon" href="{{ versioned_asset('favicon.ico') }}" sizes="any">
     <link rel="icon" href="{{ versioned_asset('images/brand/logo-mark.svg') }}" type="image/svg+xml">
     <link rel="apple-touch-icon" href="{{ versioned_asset('apple-touch-icon.png') }}">
     @if (\App\Support\Notifications\Notify::pushConfigured())

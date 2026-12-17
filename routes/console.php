@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\CommandRun;
+use App\Models\VehiclePosition;
 use App\Support\Console\InProcess;
 
 /*
@@ -23,8 +24,8 @@ use App\Support\Console\InProcess;
  */
 InProcess::command('system:heartbeat')->everyMinute()->withoutOverlapping();
 
-// Panelden çalıştırılan komutların 30 günden eski kayıtları silinir.
-InProcess::command('model:prune', ['--model' => [CommandRun::class]])->dailyAt('00:30')->withoutOverlapping();
+// Panelden çalıştırılan komutların 30 günden, araç konumlarının 2 günden eski kayıtları silinir.
+InProcess::command('model:prune', ['--model' => [CommandRun::class, VehiclePosition::class]])->dailyAt('00:30')->withoutOverlapping();
 
 /*
  * Tur zamanı yaklaşan turlarda araçsız kalan grupları boş koltuklara yerleştirir.

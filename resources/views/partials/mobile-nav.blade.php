@@ -10,6 +10,9 @@
             <a href="{{ $home }}#turlar" data-bs-dismiss="offcanvas">Yaklaşan turlar @include('partials.icon', ['name' => 'chevron-right', 'size' => 18, 'stroke' => 2])</a>
             <a href="{{ $home }}#nasil" data-bs-dismiss="offcanvas">Nasıl katılırım? @include('partials.icon', ['name' => 'chevron-right', 'size' => 18, 'stroke' => 2])</a>
             <a href="{{ route('join') }}">Katılım formu @include('partials.icon', ['name' => 'chevron-right', 'size' => 18, 'stroke' => 2])</a>
+            @if (phone_login_enabled())
+                <a href="{{ route('trip.index') }}">Yolculuğum (aracım nerede?) @include('partials.icon', ['name' => 'chevron-right', 'size' => 18, 'stroke' => 2])</a>
+            @endif
             <a href="{{ route('contact') }}">İletişim @include('partials.icon', ['name' => 'chevron-right', 'size' => 18, 'stroke' => 2])</a>
             <a href="{{ route('jobs.create') }}">Ekibe katıl (iş başvurusu) @include('partials.icon', ['name' => 'chevron-right', 'size' => 18, 'stroke' => 2])</a>
         </nav>

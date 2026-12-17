@@ -28,6 +28,9 @@
             <a href="{{ $home }}#turlar">Turlar</a>
             <a href="{{ $home }}#nasil">Nasıl katılırım</a>
             <a class="{{ request()->routeIs('jobs.*') ? 'is-active' : '' }}" href="{{ route('jobs.create') }}">Ekibe katıl</a>
+            @if (phone_login_enabled())
+                <a class="{{ request()->routeIs('trip.*') ? 'is-active' : '' }}" href="{{ route('trip.index') }}">Yolculuğum</a>
+            @endif
             <a class="nav-cta" href="{{ route('contact') }}">İletişim</a>
         </nav>
 

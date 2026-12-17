@@ -138,12 +138,12 @@ class FinanceTest extends TestCase
         $this->assertStringContainsString('Batum', $html);
         $this->assertStringContainsString('Uzungöl', $html);
         $this->assertStringNotContainsString('Ayder', $html, 'geçen ayın turu bu ayda görünmez');
-        $this->assertStringNotContainsString('999', $html, 'başkasının komisyonu görünmemeli');
+        $this->assertStringNotContainsString('999 ₺', $html, 'başkasının komisyonu görünmemeli');
 
         $html = $this->get(route('panel.earnings', ['donem' => 'tumu']))->assertOk()->getContent();
         $this->assertStringContainsString('970 ₺', $html);
         $this->assertStringContainsString('Ayder', $html);
-        $this->assertStringNotContainsString('999', $html);
+        $this->assertStringNotContainsString('999 ₺', $html);
     }
 
     public function test_commission_report_sums_by_tour_and_staff_with_filters(): void

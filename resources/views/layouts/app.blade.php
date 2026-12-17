@@ -31,6 +31,7 @@
     @if (setting('google_site_verification'))
         <meta name="google-site-verification" content="{{ setting('google_site_verification') }}">
     @endif
+    <link rel="icon" href="{{ versioned_asset('favicon.ico') }}" sizes="any">
     <link rel="icon" href="{{ versioned_asset('images/brand/logo-mark.svg') }}" type="image/svg+xml">
     <link rel="apple-touch-icon" href="{{ versioned_asset('apple-touch-icon.png') }}">
     {{-- Yazı tipleri app.scss içinde, kendi sunucumuzdan: Google Fonts bağlantısı yok. --}}

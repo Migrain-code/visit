@@ -48,14 +48,16 @@
             @include('partials.contact-form', ['selectedTour' => $selectedTour ?? null])
         </section>
 
-        @if (setting('address') || setting('map_embed'))
+        @php $mapSrc = \App\Support\Maps\MapLocation::embedFor(setting('map_embed'), null); @endphp
+        @if (setting('address') || $mapSrc)
             <section class="form-section">
                 <h2 class="form-title">Neredeyiz?</h2>
                 @if (setting('address'))
                     <p class="form-lead">{{ setting('address') }}</p>
                 @endif
-                @if (setting('map_embed'))
-                    <div class="map-embed">{!! setting('map_embed') !!}</div>
+                @if ($mapSrc)
+                    {{-- Ham HTML basılmaz: yalnız Google yerleştirme adresi alınır. --}}
+                    <div class="map-embed"><iframe src="{{ $mapSrc }}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Harita" allowfullscreen></iframe></div>
                 @endif
             </section>
         @endif

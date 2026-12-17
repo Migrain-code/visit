@@ -19,6 +19,9 @@ use App\Policies\TourDeparturePolicy;
 use App\Policies\TourGroupPolicy;
 use App\Policies\UserPolicy;
 use App\Policies\VehiclePolicy;
+use App\Services\Sms\LogSms;
+use App\Services\Sms\NetgsmSms;
+use App\Services\Sms\SmsSender;
 use App\Support\Queue\SharedHostingWorker;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -35,6 +38,15 @@ class AppServiceProvider extends ServiceProvider
     {
         // Hosting pcntl fonksiyonlarını kapatıyor; Laravel'in işçisi bunlarla çöküyordu.
         $this->app->extend('queue.worker', fn (Worker $worker) => SharedHostingWorker::from($worker));
+
+        // SMS: canlıda Netgsm (OTP paketi), geliştirmede kod yalnız günlüğe ve ekrana yazılır.
+        $this->app->singleton(SmsSender::class, fn () => config('services.sms.driver') === 'netgsm'
+            ? new NetgsmSms(
+                (string) config('services.netgsm.usercode'),
+                (string) config('services.netgsm.password'),
+                (string) config('services.netgsm.header'),
+            )
+            : new LogSms);
 
         // İstek başına bir kez: ayarlar. "scoped" kayıtlar her kuyruk işinin başında da
         // sıfırlanır, böylece uzun yaşayan işçi eski veriyle kalmaz.
@@ -71,6 +83,17 @@ class AppServiceProvider extends ServiceProvider
         $this->registerPolicies();
 
         RateLimiter::for('reservation', fn (Request $request) => Limit::perMinute(5)->by($request->ip()));
+        // Kod isteği SMS harcar. Kayıtsız numaraya SMS gitmez; numara başına sınır PhoneLogin'de.
+        // IP sınırı geniştir: yurt/kampüs ağında çok öğrenci aynı IP'den girer.
+        RateLimiter::for('otp', fn (Request $request) => [
+            Limit::perMinute(10)->by('otp-min:'.$request->ip()),
+            Limit::perHour(60)->by('otp-hour:'.$request->ip()),
+        ]);
+        RateLimiter::for('otp-verify', fn (Request $request) => Limit::perMinute(30)->by($request->ip()));
+        // Konum: telefon 15 sn'de bir gönderir, harita 20 sn'de bir okur. Kişi başına sayılır
+        // (panel hesabı ya da giriş çerezi); ikisi de yoksa IP.
+        RateLimiter::for('location', fn (Request $request) => Limit::perMinute(30)->by('loc:'.($request->user()?->getAuthIdentifier()
+            ?? $request->cookie('gz_sofor') ?? $request->cookie('gz_yolcu') ?? $request->ip())));
 
         View::composer(['partials.contact-form'], function ($view) {
             $view->with('formTours', $this->app->make('site.tours'));

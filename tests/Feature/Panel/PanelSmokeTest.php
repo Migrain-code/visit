@@ -71,7 +71,7 @@ class PanelSmokeTest extends TestCase
         $urls = [
             '/panel', '/panel/turlar', '/panel/turlar?liste=gecmis', '/panel/turlar?liste=sira', '/panel/turlar/yeni',
             "/panel/turlar/{$tour->id}", "/panel/turlar/{$tour->id}?sekme=gruplar", "/panel/turlar/{$tour->id}?sekme=kasa",
-            "/panel/turlar/{$tour->id}/duzenle", "/panel/turlar/{$tour->id}/araclar", "/panel/turlar/{$tour->id}/yoklama",
+            "/panel/turlar/{$tour->id}/duzenle", "/panel/turlar/{$tour->id}/araclar", "/panel/turlar/{$tour->id}/yoklama", "/panel/turlar/{$tour->id}/harita",
             '/panel/yolcu-ekle', "/panel/yolcu-ekle?tur={$tour->id}&talep={$request->id}", '/panel/gruplar', "/panel/gruplar/{$group->id}/duzenle",
             '/panel/kazancim', '/panel/kazancim?donem=tumu', '/panel/linkler', '/panel/linkler?durum=dolan', '/panel/kasa', '/panel/kasa?donem=tumu', '/panel/komisyonlar', '/panel/komisyonlar?gorunum=tur',
             '/panel/talepler', '/panel/talepler?durum=arandi', '/panel/basvurular', '/panel/personel', '/panel/personel/yeni',
@@ -109,6 +109,7 @@ class PanelSmokeTest extends TestCase
         $this->actingAs($guide)->get('/panel')->assertOk()->assertSee('Ayder Yaylası');
         $this->actingAs($guide)->get('/panel/turum')->assertOk()->assertSee('Ali Veli');
         $this->actingAs($guide)->get("/panel/turlar/{$tour->id}/yoklama")->assertOk();
+        $this->actingAs($guide)->get("/panel/turlar/{$tour->id}/harita")->assertOk();
         $this->actingAs($guide)->get('/panel/kazancim')->assertOk();
         // Rehber yalnız kendi turunun gruplarını görür (TourGroup::scopeVisibleTo).
         $this->actingAs($guide)->get('/panel/gruplar')->assertOk();
@@ -122,6 +123,7 @@ class PanelSmokeTest extends TestCase
 
         $this->actingAs($stranger)->get("/panel/turlar/{$tour->id}/yoklama")->assertForbidden();
         $this->actingAs($stranger)->get("/panel/turlar/{$tour->id}")->assertForbidden();
+        $this->actingAs($stranger)->get("/panel/turlar/{$tour->id}/harita")->assertForbidden();
     }
 
     public function test_inactive_user_is_logged_out_of_the_panel(): void

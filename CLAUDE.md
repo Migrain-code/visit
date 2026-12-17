@@ -117,6 +117,18 @@ Yetki yöneticisi süper yöneticiyi düzenleyemez; kimse kendini silemez. Testt
 - **Kasa** (`Panel\Cash`): Gelir = kayıtlı yolcu × `price` + ekstra gelir; Gider = araç ücretleri + komisyon + ekstra
   gider; Kalan. Ay = turun kalkış tarihi. Toplamlar `TourDeparture::scopeWithFinanceStats` alt sorgularıyla.
 
+### Buluşma noktaları
+
+- `tour_departures.meeting_points` (json, en çok `TourDeparture::MEETING_POINTS_MAX`=10): `[{name, time, map, link}]`,
+  sırası aracın uğrama sırası; `meeting_point` = ilk noktanın adı (yolcu listesi, hatırlatma, rehber ekranları okur).
+  Boşsa eski tek satırlık `meeting_point` tek nokta sayılır (`meeting_point_list` erişimcisi; `embed` + `directions` hazır).
+- Tur formu "3 · Buluşma noktaları": ad, alınış saati, **harita kodu** (Google "Haritayı yerleştir" iframe'i, adresi ya
+  da koordinat) ve **yol tarifi bağlantısı** (Google/Apple/Yandex). `App\Support\Maps\MapLocation` doğrular; HAM HTML
+  saklanmaz/basılmaz, yalnız Google yerleştirme adresi ya da "enlem,boylam" saklanır, iframe'i görünüm yazar.
+  Yol tarifi yoksa koordinata, o da yoksa yer adına `maps/dir` açılır. İletişim sayfasındaki `map_embed` de aynı süzgeçten geçer.
+- Biniş seçenekleri (`TourDeparture::pickup_options`): turun nokta adları; yoksa ayarlardaki `pickup_points()`.
+  Katılım formu (tur seçiliyse) ve Yolcu ekle bunu kullanır.
+
 ### Kayıt linkleri
 
 - `referral_links` (`code` = adın ilk kelimesi + 8 rakam, `user_id`, `tour_departure_id`, `clicks`). Adres
@@ -140,13 +152,37 @@ Yetki yöneticisi süper yöneticiyi düzenleyemez; kimse kendini silemez. Testt
   `CommissionWritten`. `refreshPassengerCount` sessiz kaydeder ama GroupSaver'daki `save()` olayı işlem bitince çalışır.
 - Göç `2026_12_19_000001_add_referral_links`, testler `tests/Feature/ReferralLinkTest.php`.
 
+### Canlı takip + SMS kodla giriş
+
+- **Giriş:** `App\Services\Tracking\PhoneLogin` (6 haneli kod, 5 dk, 5 deneme, numaraya 60 sn'de bir / günde 6; önbellekte
+  HMAC; kayıtsız numaraya SMS GİTMEZ ama yanıt aynıdır). Ortak akış `Http\Controllers\Tracking\PhoneLoginController`;
+  `TripController` (`/yolculugum`, çerez `gz_yolcu` 30 gün) ve `DriverController` (`/sofor`, çerez `gz_sofor` 7 gün).
+  Çerez şifreli, içinde yalnız normalize telefon (`App\Support\Phone`: "5321112233"). Panel hesabı açılmaz.
+- **SMS:** `App\Services\Sms\SmsSender` → `NetgsmSms` (`SMS_DRIVER=netgsm`, OTP uç noktası, Basic auth, ASCII ≤155) ya
+  da `LogSms` (yalnız production DEĞİLKEN hazır; kodu ekranda gösterir). `phone_login_enabled()` site bağlantılarını açar.
+- **Eşleştirme:** yolcu = `passengers.phone` ya da `tour_groups.contact_phone` (`TravelerTrips`; iletişim kişisi bütün
+  grubu görür); şoför = `departure_vehicles.driver_phone`, 7 gün içinde kalkan tur (`DriverVehicles`).
+- **Konum:** `vehicle_positions` (`VehiclePosition`, MassPrunable 2 gün, `model:prune` 00:30). Yazan uçlar
+  `driver.location` (şoför çerezi) ve `panel.location` (aracın/turun rehberi ya da `allocation.manage`,
+  `Panel\LocationController::canShare`). Kurallar `Tracking::rules/receive`: pencere dışı 409, 8 sn'den sık yazılmaz,
+  doğruluk > 1000 m yazılmaz. Pencere `Tracking::window`: ilk alınış (ya da kalkış) − 3 sa → dönüş günü sonu.
+- **Tahmin:** `Tracking::etaFor` (mesafe × 1,3 ÷ son 10 dk hızı, 30–80 km/sa, yoksa 40; 10 dk'dan eski konumda süre yok;
+  < 0,3 km "noktanda"; bindiyse "Araçtasın"). Noktanın koordinatı harita kodundan/bağlantıdan (`MapLocation::coordinates`).
+- **Harita:** `TrackFeed` JSON (`trip.location/{group}`, `panel.tours.map.data`); `resources/js/track.js` (Leaflet + OSM,
+  divIcon, 20 sn'de bir, sekme gizliyken durur; paylaşımda watchPosition + 15 sn + Wake Lock + localStorage ile süreklilik),
+  app.js/panel.js yalnız `[data-track]`/`[data-share-location]` varsa içe aktarır (panelde MutationObserver). Stiller
+  `_track.scss` (app.scss + panel.scss). Görünümler `resources/views/tracking/*`, panel `Panel\Tours\LiveMap`
+  (`/panel/turlar/{id}/harita`, şoföre WhatsApp bağlantısı), Turum'da paylaşım kartı (`wire:ignore` + `wire:key`).
+- Hız sınırları `otp`, `otp-verify`, `location` (`AppServiceProvider`; konumda kişi başına). Testler `tests/Feature/TrackingTest.php`.
+- PWA sınırı: konum yalnız sayfa açıkken gider (arka plan yok). Yerel QA'da kod ekranda görünür, 60 sn bekleme sürer.
+
 ## Çalıştırma
 
 ```bash
 cd ~/Desktop/projelerim/visit
 php artisan serve --port=8010        # site: http://127.0.0.1:8010  panel: /panel (giriş /giris)
 npm run build                        # SCSS/JS değişince (public/build depoya dahil)
-php vendor/bin/phpunit               # 428 test, hepsi geçiyor (kayıt linkleri eklendikten sonra)
+php vendor/bin/phpunit               # 450 test, hepsi geçiyor (canlı takip eklendikten sonra)
 ```
 
 - **Yerel yönetici:** `admin@example.com` / `password` (süper yönetici). Canlıda zayıf parolayla hesap
@@ -175,6 +211,7 @@ offcanvas) + SCSS (site) · panel kendi SCSS'i (`panel.scss`; Tailwind yok) · F
 | Turun araçları + dağıtım | `app/Livewire/Panel/Tours/Vehicles.php` |
 | Filo + araç geçmişi | `app/Livewire/Panel/Fleet.php` |
 | Kasa / Komisyonlar / Kazancım | `app/Livewire/Panel/{Cash,Commissions,Earnings}.php` |
+| Canlı takip + SMS giriş | `app/Services/Tracking/`, `app/Services/Sms/`, `app/Http/Controllers/Tracking/`, `app/Http/Controllers/Panel/LocationController.php`, `app/Livewire/Panel/Tours/LiveMap.php`, `resources/views/tracking/`, `resources/js/track.js`, `resources/scss/_track.scss` |
 | Kayıt linkleri + link komisyonu | `app/Livewire/Panel/Links.php`, `app/Models/ReferralLink.php`, `app/Services/Referrals/ReferralCommission.php`, `resources/views/referral-expired.blade.php` |
 | Personel + yetkiler | `app/Livewire/Panel/Staff/`, `app/Support/Panel/StaffRoles.php`, `app/Enums/Permission.php`, `app/Policies/` |
 | İletişim talepleri / iş başvuruları | `app/Livewire/Panel/{Requests,Applications}.php` |
@@ -183,7 +220,7 @@ offcanvas) + SCSS (site) · panel kendi SCSS'i (`panel.scss`; Tailwind yok) · F
 | Site denetleyicileri | `HomeController`, `ContactController`, `JobApplicationController` |
 | Site görünümleri | `resources/views/{home,contact,job-application,thanks}.blade.php`, `partials/{header,mobile-nav,footer,tour-card,contact-form}` |
 | Tema (renkler: lacivert `#0d2544`, güneş sarısı `#ffc530`, gök mavisi `#0d7de0`) | `resources/scss/_variables.scss`, `_theme.scss` |
-| Marka | `public/images/brand/{logo,logo-light,logo-mark}.svg`, `icon-512.png`, `public/apple-touch-icon.png` (yer tutucu; Chrome ile SVG'den üretildi) |
+| Marka (logo "Yayla yolu": sarı zemin, lacivert yayla, beyaz kıvrık yol, tepede ev; 17.12.2026) | `public/images/brand/{logo,logo-light,logo-mark}.svg`, `{icon-192,icon-512,icon-maskable-512,badge-96}.png`, `public/{apple-touch-icon.png,favicon.ico,favicon.svg}` (PNG/ICO Chrome ile SVG'den üretildi). Panelde `x-panel.logo` (`light` = koyu zemin: yayla beyaz, yol lacivert). Üst barda "RTEÜ" sarı etikette (`.brand-top`). Simge değişince `public/sw.js` `VERSION` artırılır |
 | YENİ panel | `routes/panel.php`, `app/Livewire/Panel/`, `resources/views/livewire/panel/`, `resources/views/layouts/panel.blade.php`, `resources/scss/panel.scss`, `resources/js/panel.js`, `resources/views/components/panel/{icon,logo}.blade.php` |
 | Bildirimler | `app/Notifications/`, `app/Support/Notifications/{Notify,NotificationType}.php`, `app/Http/Controllers/Panel/PushSubscriptionController.php`, `public/sw.js` |
 | Göç: panel yeniden tasarım + bildirimler | `database/migrations/2026_12_17_000001_add_panel_redesign_and_notifications.php` |
@@ -218,16 +255,17 @@ offcanvas) + SCSS (site) · panel kendi SCSS'i (`panel.scss`; Tailwind yok) · F
 
 ## Açık işler
 
-1. Git: depo `https://github.com/Migrain-code/visit.git` (`main`). Yeni panel + site + bildirimler (17.12.2026)
-   + Filament'in kaldırılması (18.12.2026) henüz commit'lenmedi; kullanıcı isteyince commit + push (Co-Authored-By
-   satırıyla). Canlıya `vendor/` YENİDEN yüklenmeli (webpush eklendi, Filament çıktı), sonra panelden "Veritabanını
+1. Git: depo `https://github.com/Migrain-code/visit.git` (`main`, doğrudan main'e). Buluşma noktaları, canlı takip +
+   SMS giriş ve yeni logo 17.12.2026'da commit + push edildi. Sonraki commit'ler de yalnız kullanıcı isteyince
+   (Co-Authored-By satırıyla). Canlıya `vendor/` YENİDEN yüklenmeli (webpush eklendi, Filament çıktı), sonra panelden "Veritabanını
    güncelle" + "Tüm önbellekleri temizle"; VAPID anahtarları canlı `.env`'e girilmeli. Sunucuda kalan
    `public/{js,css,fonts}/filament` klasörleri git ile silinir, elle yüklendiyse elle silinebilir.
 2. Canlıda ilk kurulum yolu: panelde `db:seed` yasak. Seçenek: yerel `visit_tur`'u phpMyAdmin'e aktarmak ya da güvenli
    bir kurulum komutu. Kullanıcıya sor.
 3. Gerçek içerik: logo, tur görselleri, fiyatlar, kalkış yeri, Instagram adresi, telefon/WhatsApp, KVKK metni.
 4. Canlı `.env`: `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL`, DB, `ADMIN_EMAIL/PASSWORD`, `MAIL_*`
-   (talep/başvuru bildirimi), isteğe bağlı `RECAPTCHA_*`.
+   (talep/başvuru bildirimi), isteğe bağlı `RECAPTCHA_*`; SMS kodla giriş için `SMS_DRIVER=netgsm` + `NETGSM_USERCODE/
+   PASSWORD/HEADER` (Netgsm'de OTP paketi + başlık; girilmezse /yolculugum ve /sofor kapalı, site bağlantısı görünmez).
 5. Eski tablolar (`tours`, `tour_categories`, `provinces`, `districts`, blog/galeri/SEO) ve `users.role` sütunu
    DB'de duruyor; istenirse ayrı bir göçle düşürülür.
 

@@ -116,7 +116,7 @@ class AdminPanelTest extends TestCase
             ->set('date', $date->toDateString())
             ->set('time', '09:00')
             ->set('price', '850')
-            ->set('meetingPoint', 'Yerleşke önü')
+            ->set('meetingPoints.0.name', 'Yerleşke önü')
             ->call('save')
             ->assertHasNoErrors()
             ->assertRedirect();

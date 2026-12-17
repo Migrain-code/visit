@@ -5,6 +5,8 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\JobApplicationController;
 use App\Http\Controllers\ManifestController;
 use App\Http\Controllers\TourController;
+use App\Http\Controllers\Tracking\DriverController;
+use App\Http\Controllers\Tracking\TripController;
 use App\Models\JobApplication;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
@@ -34,6 +36,21 @@ Route::get('/is-basvurusu', [JobApplicationController::class, 'create'])->name('
 Route::post('/is-basvurusu', [JobApplicationController::class, 'store'])->middleware('throttle:reservation')->name('jobs.store');
 Route::get('/is-basvurusu/tesekkurler', [JobApplicationController::class, 'thanks'])->name('jobs.thanks');
 
+// Yolculuğum (yolcu) ve şoför girişi: telefona gelen kodla girilir, panel hesabı gerekmez.
+// Arama motorlarına kapalıdır; yanıtlar önbelleğe alınmaz.
+Route::middleware('cache.headers:no_store,private')->group(function () {
+    foreach (['trip' => ['/yolculugum', TripController::class], 'driver' => ['/sofor', DriverController::class]] as $name => [$path, $controller]) {
+        Route::get($path, [$controller, 'index'])->name($name.'.index');
+        Route::post($path.'/kod', [$controller, 'sendCode'])->middleware('throttle:otp')->name($name.'.code');
+        Route::get($path.'/dogrula', [$controller, 'verifyForm'])->name($name.'.verify');
+        Route::post($path.'/dogrula', [$controller, 'verify'])->middleware('throttle:otp-verify')->name($name.'.check');
+        Route::post($path.'/cikis', [$controller, 'logout'])->name($name.'.logout');
+    }
+
+    Route::get('/yolculugum/{group}/konum', [TripController::class, 'location'])->whereNumber('group')->middleware('throttle:location')->name('trip.location');
+    Route::post('/sofor/konum', [DriverController::class, 'location'])->middleware('throttle:location')->name('driver.location');
+});
+
 // Eski adresler: rezervasyon formu artık iletişim sayfasında.
 Route::redirect('/rezervasyon', '/iletisim', 301);
 
@@ -45,7 +62,7 @@ Route::get('/sitemap.xml', function () {
 })->name('sitemap');
 
 Route::get('/robots.txt', function () {
-    $lines = ['User-agent: *', 'Allow: /', 'Disallow: /admin', 'Disallow: /admin-files/', 'Disallow: /panel', 'Disallow: /giris', '', 'Sitemap: '.route('sitemap'), ''];
+    $lines = ['User-agent: *', 'Allow: /', 'Disallow: /admin', 'Disallow: /admin-files/', 'Disallow: /panel', 'Disallow: /giris', 'Disallow: /yolculugum', 'Disallow: /sofor', '', 'Sitemap: '.route('sitemap'), ''];
 
     return response(implode("\n", $lines), 200, ['Content-Type' => 'text/plain; charset=UTF-8']);
 })->name('robots');

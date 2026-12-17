@@ -318,7 +318,8 @@ class Form extends PanelPage
             'tour' => $tour,
             'total' => $total,
             'remaining' => $total !== null ? max(0, $total - $paid) : null,
-            'pickupPoints' => pickup_points(),
+            // Turun buluşma noktaları; tanımlı değilse ayarlardaki biniş noktaları.
+            'pickupPoints' => $tour?->pickup_options ?? pickup_points(),
             'editing' => (bool) $this->groupId,
             'canDelete' => $this->groupId && auth()->user()->can('delete', TourGroup::find($this->groupId)),
             'fromRequest' => $this->requestId ? ReservationRequest::find($this->requestId) : null,

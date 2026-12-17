@@ -16,6 +16,9 @@
             <a href="{{ route('contact') }}">İletişim @include('partials.icon', ['name' => 'chevron-right', 'size' => 18, 'stroke' => 2])</a>
             <a href="{{ route('jobs.create') }}">Ekibe katıl (iş başvurusu) @include('partials.icon', ['name' => 'chevron-right', 'size' => 18, 'stroke' => 2])</a>
             <a href="{{ route('join') }}">Katılım formu @include('partials.icon', ['name' => 'chevron-right', 'size' => 18, 'stroke' => 2])</a>
+            @if (phone_login_enabled())
+                <a href="{{ route('trip.index') }}">Yolculuğum @include('partials.icon', ['name' => 'chevron-right', 'size' => 18, 'stroke' => 2])</a>
+            @endif
         </nav>
 
         @if ($phone || whatsapp_number() || $email || setting('address'))
@@ -42,6 +45,10 @@
             <a href="{{ route('contact') }}">İletişim</a>
             <a href="{{ route('jobs.create') }}">Ekibe katıl</a>
             <a href="{{ route('join') }}">Katılım formu</a>
+            @if (phone_login_enabled())
+                <a href="{{ route('trip.index') }}">Yolculuğum</a>
+                <a href="{{ route('driver.index') }}">Şoför girişi</a>
+            @endif
         </nav>
     </div>
 </footer>

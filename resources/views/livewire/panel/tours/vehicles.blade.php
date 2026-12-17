@@ -2,6 +2,7 @@
     <header class="p-head">
         <a class="p-iconbtn" href="{{ route('panel.tours.show', $tour) }}" aria-label="Geri"><x-panel.icon name="arrow-l" /></a>
         <div class="p-head__text"><h1 class="p-head__title">Araçlar</h1><span class="p-head__sub">{{ $tour->title }} · {{ $tour->starts_at->translatedFormat('j F D') }}</span></div>
+        <a class="p-iconbtn" href="{{ route('panel.tours.map', $tour) }}" aria-label="Canlı harita" title="Canlı harita"><x-panel.icon name="map" /></a>
         @if ($canOperate)
             <button type="button" class="p-btn p-btn--sm" style="height:44px;border-radius:14px" wire:click="newVehicle"><x-panel.icon name="plus" :size="16" />Araç</button>
         @endif
