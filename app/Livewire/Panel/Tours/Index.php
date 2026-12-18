@@ -42,8 +42,8 @@ class Index extends PanelPage
     }
 
     /**
-     * Ana sayfadaki "öne çıkan tur" (hero kartı). Tek tur sabitlenir; başka tur sabitlenince
-     * öncekinin işareti kalkar, aynı tura yeniden basınca kaldırılır.
+     * Ana sayfadaki "öne çıkan turlar" (hero'da sağdaki kayan alan). Basınca sabitlenir,
+     * yeniden basınca kaldırılır; aynı anda en çok TourDeparture::FEATURED_MAX tur.
      */
     public function pin(int $id): void
     {
@@ -51,8 +51,16 @@ class Index extends PanelPage
 
         $tour = TourDeparture::query()->findOrFail($id);
 
+        if (! $tour->is_featured && TourDeparture::featuredCount() >= TourDeparture::FEATURED_MAX) {
+            $this->toast('En çok '.TourDeparture::FEATURED_MAX.' tur sabitlenebilir. Önce birinin sabitlemesini kaldır.', 'error');
+
+            return;
+        }
+
         if (! $tour->toggleFeatured()) {
-            $this->toast('Sabitleme kaldırıldı. Ana sayfada sıradaki tur görünür.');
+            $this->toast(TourDeparture::featuredCount() > 0
+                ? 'Sabitleme kaldırıldı.'
+                : 'Sabitleme kaldırıldı. Ana sayfada sıradaki tur görünür.');
 
             return;
         }
@@ -60,7 +68,7 @@ class Index extends PanelPage
         $visible = TourDeparture::query()->bookable()->whereKey($tour->getKey())->exists();
 
         $this->toast($visible
-            ? $tour->title.' sabitlendi: ana sayfada öne çıkan tur.'
+            ? $tour->title.' sabitlendi: ana sayfada öne çıkan turlar arasında kayar.'
             : $tour->title.' sabitlendi; sitede görünür olunca ana sayfada öne çıkar.', $visible ? 'ok' : 'warn');
     }
 

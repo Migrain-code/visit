@@ -144,6 +144,7 @@ class SiteRedesignTest extends TestCase
     public function test_join_form_stores_companions_pickup_point_and_people_count(): void
     {
         Mail::fake();
+        $this->askOnlyNamesInJoinForm();
 
         $tour = $this->tour();
 
@@ -199,6 +200,7 @@ class SiteRedesignTest extends TestCase
     public function test_site_requests_notify_the_request_managers_in_the_panel(): void
     {
         Mail::fake();
+        $this->askOnlyNamesInJoinForm();
 
         $manager = User::create([
             'name' => 'Talep Sorumlusu', 'email' => 'talep@ornek.test', 'password' => 'parola1234',

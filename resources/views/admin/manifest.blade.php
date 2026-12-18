@@ -24,6 +24,7 @@
         .vehicle-head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; background: #0d2544; color: #fff; padding: 9px 12px; border-radius: 6px 6px 0 0; }
         .vehicle-head .muted { color: rgba(255,255,255,.78); }
         .vehicle.is-waiting .vehicle-head { background: #b45309; }
+        .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
         table { width: 100%; border-collapse: collapse; }
         th, td { border: 1px solid #cfdcea; padding: 5px 8px; text-align: left; vertical-align: top; }
         th { background: #eef6fd; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
@@ -36,10 +37,21 @@
         .toolbar button, .toolbar a { border: 0; background: #0d7de0; color: #fff; padding: 9px 18px; border-radius: 999px; font-weight: 600; cursor: pointer; text-decoration: none; font-size: 13px; }
         .toolbar a { background: #fff; color: #0d2544; border: 1px solid #cfdcea; }
         .notice { font-size: 11px; color: #4a5d70; margin-top: 18px; border-top: 1px solid #dfe9f3; padding-top: 10px; }
+        .nowrap { white-space: nowrap; }
+        .columns { max-width: 1000px; margin: 0 auto 14px; padding: 12px 14px; background: #fff; border-radius: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        .columns strong { font-size: 13px; margin-right: 4px; }
+        .columns label { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid #cfdcea; border-radius: 999px; font-size: 13px; cursor: pointer; user-select: none; }
+        .columns label:has(input:checked) { background: #0d2544; border-color: #0d2544; color: #fff; }
+        .columns input { margin: 0; accent-color: #ffc530; }
+        .columns small { flex-basis: 100%; color: #4a5d70; font-size: 12px; }
+        @foreach (array_keys($columns) as $key)
+        .hide-{{ $key }} [data-col="{{ $key }}"] { display: none; }
+        @endforeach
         @media print {
             body { background: #fff; padding: 0; font-size: 11.5px; }
             .sheet { padding: 0; border-radius: 0; max-width: none; }
-            .toolbar { display: none; }
+            .toolbar, .columns { display: none; }
+            .table-wrap { overflow: visible; }
             .vehicle-head { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
             @page { margin: 12mm; }
         }
@@ -50,6 +62,15 @@
         <a href="{{ route('panel.tours.show', $departure) }}">← Panele dön</a>
         <button type="button" onclick="window.print()">Yazdır / PDF kaydet</button>
     </div>
+
+    {{-- Hangi sütunlar yazdırılsın: seçim bu tarayıcıda hatırlanır (yalnız görünümü değiştirir). --}}
+    <fieldset class="columns" data-columns>
+        <strong>Sütunlar</strong>
+        @foreach ($columns as $key => $label)
+            <label><input type="checkbox" value="{{ $key }}" checked>{{ $label }}</label>
+        @endforeach
+        <small>İşaretini kaldırdığın sütun listeden ve PDF'ten çıkar.</small>
+    </fieldset>
 
     <div class="sheet">
         <header>
@@ -109,5 +130,31 @@
             Her grup tek bir araçta, birlikte yolculuk eder.
         </p>
     </div>
+    <script>
+        (function () {
+            var box = document.querySelector('[data-columns]');
+            if (!box) return;
+            var key = 'manifest.hiddenColumns';
+            var hidden = [];
+            try { hidden = JSON.parse(localStorage.getItem(key) || '[]') || []; } catch (e) { hidden = []; }
+            var inputs = Array.prototype.slice.call(box.querySelectorAll('input[type=checkbox]'));
+            var apply = function () {
+                inputs.forEach(function (input) {
+                    document.body.classList.toggle('hide-' + input.value, !input.checked);
+                });
+            };
+            inputs.forEach(function (input) {
+                input.checked = hidden.indexOf(input.value) === -1;
+                input.addEventListener('change', function () {
+                    // En az bir sütun kalsın.
+                    if (!inputs.some(function (i) { return i.checked; })) { input.checked = true; }
+                    var off = inputs.filter(function (i) { return !i.checked; }).map(function (i) { return i.value; });
+                    try { localStorage.setItem(key, JSON.stringify(off)); } catch (e) {}
+                    apply();
+                });
+            });
+            apply();
+        })();
+    </script>
 </body>
 </html>

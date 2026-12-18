@@ -3,11 +3,14 @@
 namespace App\Livewire\Panel;
 
 use App\Models\Setting;
+use App\Services\Instagram\InstagramFeed;
 use App\Services\Media\WebpConverter;
+use App\Support\Site\JoinFields;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Url;
 use Livewire\WithFileUploads;
 
-/** Site ayarları: marka/iletişim, ana sayfa, operasyon, SEO. Ayarlar anahtar-değer olarak tutulur. */
+/** Site ayarları: marka/iletişim, ana sayfa, operasyon, katılım formu, SEO. Ayarlar anahtar-değer olarak tutulur. */
 class Settings extends PanelPage
 {
     use WithFileUploads;
@@ -35,6 +38,17 @@ class Settings extends PanelPage
             $features["feature_{$i}_text"] = ['label' => "Madde {$i} açıklama", 'max' => 60, 'half' => true];
         }
 
+        // Sitedeki katılım formunda kişi başına istenen bilgiler (JoinFields).
+        $join = [];
+        foreach (JoinFields::FIELDS as $field => $definition) {
+            $join[JoinFields::settingKey($field)] = [
+                'label' => $definition['label'], 'type' => 'select', 'options' => JoinFields::MODES, 'default' => $definition['default'],
+                'help' => $field === 'identity'
+                    ? 'Sitedeki katılım formunda başvurandan ve eklediği her arkadaştan istenir; "Gruba dönüştür" deyince yolcu kartlarına dolar. Ad soyad ve başvuranın telefonu her zaman zorunludur.'
+                    : null,
+            ];
+        }
+
         return [
             'marka' => ['label' => 'Marka', 'fields' => [
                 'site_name' => ['label' => 'Site adı', 'max' => 60, 'required' => true, 'placeholder' => 'RTEÜ Geziyor'],
@@ -46,6 +60,8 @@ class Settings extends PanelPage
                 'notification_email' => ['label' => 'Bildirim e-postası', 'max' => 150, 'type' => 'email', 'help' => 'Yeni talep ve başvurular bu adrese de e-postayla gider.'],
                 'instagram_handle' => ['label' => 'Instagram kullanıcı adı', 'max' => 60, 'half' => true, 'placeholder' => 'rteugeziyor'],
                 'instagram_url' => ['label' => 'Instagram adresi', 'max' => 255, 'type' => 'url', 'half' => true],
+                InstagramFeed::TOKEN => ['label' => 'Instagram erişim anahtarı (gönderiler otomatik gelsin)', 'type' => 'secret', 'max' => 1000, 'super' => true,
+                    'help' => 'Ana sayfadaki Instagram bandına hesabın son gönderileri saat başı kendiliğinden gelir. Hesap İşletme ya da İçerik üreticisi hesabı olmalı. Anahtar: developers.facebook.com → Uygulamalarım → uygulamanız → Instagram → "API setup with Instagram business login" → hesabın yanında "Generate token". 60 gün geçerlidir; site haftada bir kendisi yeniler. Boşsa bantta tur görselleri görünür. Yalnız süper yönetici değiştirir.'],
                 'address' => ['label' => 'Adres', 'max' => 200],
                 'whatsapp_message' => ['label' => 'WhatsApp hazır mesajı', 'type' => 'textarea', 'max' => 500, 'help' => '{tur} yazan yere turun adı gelir.'],
             ]],
@@ -59,7 +75,7 @@ class Settings extends PanelPage
                 'tours_title' => ['label' => 'Tur bölümü başlığı', 'max' => 60, 'placeholder' => 'Haftalık Turlar'],
                 'tours_empty_text' => ['label' => 'Tur yokken metin', 'max' => 200],
             ] + $features + [
-                'footer_text' => ['label' => 'Alt bilgi metni', 'type' => 'textarea', 'max' => 300, 'placeholder' => 'Recep Tayyip Erdoğan Üniversitesi öğrencilerinin gezi topluluğu.'],
+                'footer_text' => ['label' => 'Alt bilgi metni', 'type' => 'textarea', 'max' => 300, 'placeholder' => 'Rize çıkışlı öğrenci gezileri. Her hafta sonu yeni bir rota.'],
                 'footer_short' => ['label' => 'Alt satır (masaüstü)', 'max' => 120],
                 'kvkk_text' => ['label' => 'KVKK kısa metni (formların altında)', 'type' => 'textarea', 'max' => 1500, 'help' => 'Boşsa varsayılan aydınlatma metni gösterilir.'],
             ]],
@@ -68,6 +84,7 @@ class Settings extends PanelPage
                 'auto_allocate_hours' => ['label' => 'Otomatik yerleştirme (kalkışa kaç saat kala)', 'type' => 'number', 'min' => 0, 'max' => 720, 'placeholder' => '48', 'help' => 'Araçsız gruplar bu süre kala boş koltuklara kendiliğinden yerleşir. 0 = kapalı.'],
                 'referral_link_hours' => ['label' => 'Kayıt linki süresi (saat)', 'type' => 'number', 'min' => 1, 'max' => \App\Models\ReferralLink::MAX_HOURS, 'placeholder' => (string) \App\Models\ReferralLink::DEFAULT_HOURS, 'super' => true, 'help' => 'Personelin oluşturduğu kayıt linki bu kadar saat geçerlidir (tur kalkınca da biter). Örnek: 6 = 6 saat, 24 = 1 gün, 72 = 3 gün, 168 = 1 hafta. Değiştirince bütün linklere uygulanır. Yalnız süper yönetici değiştirir.'],
             ]],
+            'katilim' => ['label' => 'Katılım formu', 'fields' => $join],
             'seo' => ['label' => 'SEO', 'fields' => [
                 'meta_title' => ['label' => 'Ana sayfa başlığı (Google)', 'max' => 70],
                 'meta_description' => ['label' => 'Ana sayfa açıklaması (Google)', 'type' => 'textarea', 'max' => 320],
@@ -76,6 +93,31 @@ class Settings extends PanelPage
                 'map_embed' => ['label' => 'Google Haritalar iframe kodu (iletişim sayfası)', 'type' => 'textarea', 'max' => 2000],
             ]],
         ];
+    }
+
+    /** @return array<int, string> Gizli ayarlar (form değeri boş gelir, boş kaydetmek değeri silmez). */
+    public static function secretKeys(): array
+    {
+        return collect(self::schema())->flatMap(fn (array $section) => array_keys(array_filter($section['fields'], fn (array $field) => ($field['type'] ?? null) === 'secret')))->values()->all();
+    }
+
+    /** Instagram anahtarını kaldırır: bant yeniden tur görsellerini gösterir. */
+    public function forgetInstagram(): void
+    {
+        abort_unless($this->user()->managesSettings() && $this->user()->isSuperAdmin(), 403);
+
+        app(InstagramFeed::class)->forget();
+        $this->data[InstagramFeed::TOKEN] = '';
+        $this->toast('Instagram anahtarı kaldırıldı.');
+    }
+
+    /** Instagram gönderilerini şimdi çeker. */
+    public function syncInstagram(): void
+    {
+        abort_unless($this->user()->managesSettings(), 403);
+
+        $result = app(InstagramFeed::class)->sync();
+        $this->toast('Instagram: '.$result['message'], $result['ok'] ? 'ok' : 'warn');
     }
 
     /** @return array<int, string> Yalnız süper yöneticinin değiştirebildiği ayarlar. */
@@ -92,7 +134,10 @@ class Settings extends PanelPage
 
         foreach (self::schema() as $section) {
             foreach ($section['fields'] as $key => $field) {
-                $this->data[$key] = isset($stored[$key]) ? (string) $stored[$key] : '';
+                // Gizli değerler (erişim anahtarı) tarayıcıya hiç gönderilmez; yalnız "kayıtlı" bilgisi gider.
+                $this->data[$key] = ($field['type'] ?? 'text') === 'secret'
+                    ? ''
+                    : (isset($stored[$key]) && $stored[$key] !== '' ? (string) $stored[$key] : (string) ($field['default'] ?? ''));
             }
         }
 
@@ -114,6 +159,12 @@ class Settings extends PanelPage
                 $type = $field['type'] ?? 'text';
 
                 if ($type === 'image') {
+                    continue;
+                }
+
+                if ($type === 'select') {
+                    $rules['data.'.$key] = ['required', Rule::in(array_keys($field['options']))];
+
                     continue;
                 }
 
@@ -194,15 +245,39 @@ class Settings extends PanelPage
 
         $locked = $this->user()->isSuperAdmin() ? [] : self::superOnlyKeys();
 
+        $secrets = self::secretKeys();
+        $newToken = false;
+
         foreach ($this->data as $key => $value) {
             if (in_array($key, $locked, true)) {
                 continue; // yalnız süper yönetici değiştirir
+            }
+
+            if (in_array($key, $secrets, true)) {
+                // Boş bırakılan gizli alan kayıtlı değeri korur; kaldırmak için ayrı düğme var.
+                if (trim((string) $value) !== '') {
+                    Setting::set($key, trim((string) $value));
+                    $newToken = $newToken || $key === InstagramFeed::TOKEN;
+                }
+                $this->data[$key] = '';
+
+                continue;
             }
 
             Setting::set($key, trim((string) $value) === '' ? null : trim((string) $value));
         }
 
         Setting::flush();
+
+        if ($newToken) {
+            $feed = app(InstagramFeed::class);
+            $feed->tokenChanged();
+            $result = $feed->sync();
+            $this->toast('Site ayarları kaydedildi. Instagram: '.$result['message'], $result['ok'] ? 'ok' : 'warn');
+
+            return;
+        }
+
         $this->toast('Site ayarları kaydedildi.');
     }
 
@@ -210,6 +285,8 @@ class Settings extends PanelPage
     {
         return $this->page('livewire.panel.settings', [
             'schema' => self::schema(),
+            'secretsSet' => collect(self::secretKeys())->mapWithKeys(fn (string $key) => [$key => filled(Setting::get($key))])->all(),
+            'instagramStatus' => app(InstagramFeed::class)->status(),
             'uploads' => ['logo' => 'logoUpload', 'hero_image' => 'heroUpload'],
         ], 'Site ayarları', ['hideTabs' => true]);
     }

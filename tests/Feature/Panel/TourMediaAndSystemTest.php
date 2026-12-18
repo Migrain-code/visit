@@ -143,15 +143,51 @@ class TourMediaAndSystemTest extends TestCase
 
         // Büyük görsel artık sabitlenen turun kapağıdır.
         $this->assertStringContainsString('ozel-kapak-test', $heroImage($this->get('/')->getContent()));
+        $this->app->forgetScopedInstances();
 
-        // Başkası sabitlenince önceki kalkar; aynısına yeniden basınca kaldırılır.
+        // Tek sabit turda kaydırma yoktur.
+        $this->assertStringNotContainsString('data-hero-slider', $this->get('/')->getContent());
+
+        // İkinci tur da sabitlenir (önceki kalmaz değil, ikisi birlikte kayar).
         Livewire::test(ToursIndex::class)->call('pin', $soon->id);
-        $this->assertFalse($later->fresh()->is_featured);
+        $this->assertTrue($later->fresh()->is_featured);
         $this->assertTrue($soon->fresh()->is_featured);
-        $this->assertSame(1, TourDeparture::query()->where('is_featured', true)->count());
 
+        $this->app->forgetScopedInstances();
+        $html = $this->get('/')->assertOk()->getContent();
+        $this->assertStringContainsString('data-hero-slider', $html);
+        $this->assertSame(2, substr_count($html, 'data-hero-card'));
+        $this->assertSame(2, substr_count($html, 'data-hero-bar'));
+        $this->assertSame(2, substr_count($html, 'data-hero-chip'));
+        $this->assertStringContainsString('1 / 2', $html);
+        // Kartlardan yalnız ilki açık gelir; diğerleri JS ile sırayla açılır.
+        $this->assertSame(1, preg_match_all('/data-hero-card\s+hidden/', $html));
+
+        // Aynısına yeniden basınca yalnız o kalkar.
         Livewire::test(ToursIndex::class)->call('pin', $soon->id);
-        $this->assertSame(0, TourDeparture::query()->where('is_featured', true)->count());
+        $this->assertFalse($soon->fresh()->is_featured);
+        $this->assertSame(1, TourDeparture::query()->where('is_featured', true)->count());
+    }
+
+    public function test_at_most_six_tours_can_be_pinned(): void
+    {
+        TourDeparture::query()->update(['is_featured' => false]);
+        foreach (range(1, TourDeparture::FEATURED_MAX) as $i) {
+            $this->tour(['title' => 'Sabit '.$i, 'starts_at' => now()->addDays($i), 'is_featured' => true]);
+        }
+        // Kalkmış bir turun eski işareti sınırı doldurmaz.
+        $this->tour(['title' => 'Eski Tur', 'starts_at' => now()->subDays(5), 'is_featured' => true]);
+        $extra = $this->tour(['title' => 'Fazla Tur', 'starts_at' => now()->addDays(30)]);
+        $this->actingAs($this->admin());
+
+        Livewire::test(ToursIndex::class)->call('pin', $extra->id)->assertDispatched('toast', type: 'error');
+        $this->assertFalse($extra->fresh()->is_featured);
+
+        // Biri kaldırılınca yer açılır.
+        $first = TourDeparture::query()->where('title', 'Sabit 1')->firstOrFail();
+        Livewire::test(ToursIndex::class)->call('pin', $first->id)->call('pin', $extra->id);
+        $this->assertTrue($extra->fresh()->is_featured);
+        $this->assertSame(TourDeparture::FEATURED_MAX, TourDeparture::featuredCount());
     }
 
     public function test_pinned_tour_is_listed_first_with_a_marker(): void

@@ -51,6 +51,9 @@ InProcess::command('groups:remind-unpaid')->dailyAt('10:00')->withoutOverlapping
 // Yöneticiye sabah özeti: dün ne oldu, ne bekliyor, bu haftanın turları.
 InProcess::command('reports:daily-summary')->dailyAt('08:30')->withoutOverlapping();
 
+// Ana sayfadaki Instagram bandı: son gönderiler (anahtar girilmemişse hiçbir şey yapmaz).
+InProcess::command('instagram:sync')->hourlyAt(17)->withoutOverlapping();
+
 /*
  * Kuyruk (bildirimler) için yedek işçi: sunucuda ayrı "queue:work" cron satırı
  * kurulmamış olsa da bildirimler dakikada bir gönderilir. Kuyruk boşsa hemen çıkar.

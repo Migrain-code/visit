@@ -71,10 +71,20 @@
                         @if ($r->assignee && (int) $r->assigned_to !== (int) $r->referred_by)<span class="p-tag p-tag--info"><x-panel.icon name="user" :size="12" />{{ $r->assignee->name }}</span>@endif
                     </div>
 
-                    @if (count($r->people) > 1)
+                    @php
+                        $people = $r->people;
+                        // Katılım formunda istenen ek bilgiler (TC maskeli; tamamı "Gruba dönüştür"de yolcu kartına gelir).
+                        $details = fn (array $p) => collect([
+                            ! empty($p['is_foreign']) ? (filled($p['passport_no'] ?? null) ? 'Pasaport '.$p['passport_no'] : 'Yabancı uyruklu') : (filled($p['tc_no'] ?? null) ? 'TC '.mb_substr($p['tc_no'], 0, 3).'******'.mb_substr($p['tc_no'], -2) : null),
+                            filled($p['birth_date'] ?? null) ? \App\Support\BirthDate::format($p['birth_date']) : null,
+                            filled($p['gender'] ?? null) ? \App\Enums\Gender::tryFrom($p['gender'])?->label() : null,
+                        ])->filter()->implode(' · ');
+                        $hasDetails = collect($people)->contains(fn ($p) => $details($p) !== '');
+                    @endphp
+                    @if (count($people) > 1 || $hasDetails)
                         <div class="p-companions">
-                            @foreach ($r->people as $i => $person)
-                                <span><span class="p-num p-num--sm {{ $i === 0 ? 'p-num--sun' : 'p-num--soft' }}">{{ $i + 1 }}</span><span class="p-ellipsis">{{ $person['name'] }}</span>@if ($i > 0 && $person['phone'])<a class="p-link" href="tel:{{ phone_digits($person['phone']) }}" style="margin-left:auto">{{ $person['phone'] }}</a>@endif</span>
+                            @foreach ($people as $i => $person)
+                                <span><span class="p-num p-num--sm {{ $i === 0 ? 'p-num--sun' : 'p-num--soft' }}">{{ $i + 1 }}</span><span class="p-companions__who"><span class="p-ellipsis">{{ $person['name'] }}</span>@if ($line = $details($person))<small>{{ $line }}</small>@endif</span>@if ($i > 0 && $person['phone'])<a class="p-link" href="tel:{{ phone_digits($person['phone']) }}" style="margin-left:auto">{{ $person['phone'] }}</a>@endif</span>
                             @endforeach
                         </div>
                     @endif

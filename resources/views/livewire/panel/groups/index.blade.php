@@ -62,7 +62,7 @@
                                 <div @class(['p-person', 'is-lead' => $loop->first])>
                                     <span class="p-avatar p-avatar--xs {{ $loop->first ? 'p-avatar--sun' : 'p-avatar--soft' }}">{{ \App\Support\TurkishText::upper(mb_substr($p->first_name, 0, 1).mb_substr($p->last_name, 0, 1)) }}</span>
                                     <span class="p-person__name">{{ $p->full_name }}</span>
-                                    <span class="p-person__meta">{{ collect([$p->gender?->short(), $p->age])->filter()->implode(' · ') ?: '—' }}</span>
+                                    <span class="p-person__meta">{{ collect([$p->gender?->short(), $p->age_years !== null ? $p->age_years.' yaş' : null])->filter()->implode(' · ') ?: '—' }}</span>
                                 </div>
                             @endforeach
                         </div>

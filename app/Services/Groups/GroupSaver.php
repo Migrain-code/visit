@@ -10,6 +10,7 @@ use App\Models\TourDeparture;
 use App\Models\TourGroup;
 use App\Models\User;
 use App\Rules\TcKimlikNo;
+use App\Support\BirthDate;
 use App\Support\Notifications\Notify;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
@@ -51,6 +52,7 @@ class GroupSaver
             'passengers.*.phone' => ['nullable', 'string', 'max:30'],
             'passengers.*.pickup_point' => ['nullable', 'string', 'max:150'],
             'passengers.*.age' => ['nullable', 'integer', 'min:0', 'max:120'],
+            'passengers.*.birth_date' => ['nullable', 'string', 'max:20', BirthDate::rule()],
             'passengers.*.notes' => ['nullable', 'string', 'max:255'],
             'passengers.*.is_foreign' => ['boolean'],
             'passengers.*.gender' => [$strict ? 'required' : 'nullable', Rule::in(array_map(fn (Gender $g) => $g->value, Gender::cases()))],
@@ -93,6 +95,7 @@ class GroupSaver
             'passengers.*.passport_no' => 'pasaport no',
             'passengers.*.gender' => 'cinsiyet',
             'passengers.*.age' => 'yaş',
+            'passengers.*.birth_date' => 'doğum tarihi',
             'passengers.*.phone' => 'telefon',
             'paid_amount' => 'alınan ödeme',
             'total_price' => 'toplam tutar',
@@ -194,7 +197,9 @@ class GroupSaver
                     'last_name' => (string) $row['last_name'],
                     'phone' => filled($row['phone'] ?? null) ? trim((string) $row['phone']) : null,
                     'pickup_point' => filled($row['pickup_point'] ?? null) ? trim((string) $row['pickup_point']) : null,
-                    'age' => filled($row['age'] ?? null) ? (int) $row['age'] : null,
+                    // Doğum tarihi girildiyse yaş ondan hesaplanır; eski kayıtlardaki elle yaş korunur.
+                    'birth_date' => $birth = BirthDate::toDate($row['birth_date'] ?? null),
+                    'age' => $birth === null && filled($row['age'] ?? null) ? (int) $row['age'] : null,
                     'gender' => filled($row['gender'] ?? null) ? $row['gender'] : null,
                     'notes' => filled($row['notes'] ?? null) ? trim((string) $row['notes']) : null,
                     'is_foreign' => (bool) ($row['is_foreign'] ?? false),

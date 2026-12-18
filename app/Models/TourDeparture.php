@@ -9,7 +9,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -29,6 +28,9 @@ class TourDeparture extends Model
     ];
 
     /** Tur başına en çok buluşma noktası. */
+    /** Ana sayfada aynı anda kayan en çok öne çıkan tur. */
+    public const FEATURED_MAX = 6;
+
     public const MEETING_POINTS_MAX = 10;
 
     /** Tur başına en çok galeri görseli (kapak hariç). */
@@ -371,19 +373,21 @@ class TourDeparture extends Model
     }
 
     /**
-     * Ana sayfadaki "öne çıkan tur" yalnız bir tanedir: bu turu işaretler, diğerlerini kaldırır.
-     * Zaten öne çıkansa işareti kaldırır. Yeni durumu döner.
+     * Ana sayfadaki "öne çıkan turlar" (hero'daki kayan alan): işareti açar ya da kapatır,
+     * yeni durumu döner. Aynı anda en çok FEATURED_MAX tur sabitlenir (sınırı panel denetler).
      */
     public function toggleFeatured(): bool
     {
         $feature = ! $this->is_featured;
-
-        DB::transaction(function () use ($feature) {
-            static::query()->where('is_featured', true)->whereKeyNot($this->getKey())->update(['is_featured' => false]);
-            $this->forceFill(['is_featured' => $feature])->save();
-        });
+        $this->forceFill(['is_featured' => $feature])->save();
 
         return $feature;
+    }
+
+    /** Şu an sabitli olan, henüz kalkmamış turların sayısı (geçmiş turlar sınırı doldurmaz). */
+    public static function featuredCount(): int
+    {
+        return static::query()->upcoming()->where('is_featured', true)->count();
     }
 
     /** "Batum Turu · 12.04.2026" */

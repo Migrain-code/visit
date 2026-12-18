@@ -65,7 +65,7 @@
                             @foreach ($group->passengers as $p)
                                 <button type="button" @class(['p-roll', 'is-on' => $p->boarded_at]) wire:click="toggle({{ $p->id }})" wire:key="rp-{{ $p->id }}" aria-pressed="{{ $p->boarded_at ? 'true' : 'false' }}">
                                     <span class="p-roll__box">@if ($p->boarded_at)<x-panel.icon name="check" :size="16" />@endif</span>
-                                    <span class="p-roll__main"><span class="p-roll__name">{{ $p->full_name }}</span><span class="p-roll__sub">{{ collect([$p->pickup_point, $p->gender?->short(), $p->age, $p->notes])->filter()->implode(' · ') ?: '—' }}</span></span>
+                                    <span class="p-roll__main"><span class="p-roll__name">{{ $p->full_name }}</span><span class="p-roll__sub">{{ collect([$p->pickup_point, $p->gender?->short(), $p->age_years !== null ? $p->age_years.' yaş' : null, $p->notes])->filter()->implode(' · ') ?: '—' }}</span></span>
                                     <span class="p-roll__state">{{ $p->boarded_at ? 'Bindi '.$p->boarded_at->format('H:i') : 'Bekleniyor' }}</span>
                                 </button>
                             @endforeach

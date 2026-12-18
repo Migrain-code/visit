@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Arr;
 
 /**
  * Web sitesindeki iletişim formundan gelen talep ("İletişim Talepleri").
@@ -39,7 +40,7 @@ class ReservationRequest extends Model
 
     protected $fillable = [
         'name', 'phone', 'email', 'tour_departure_id',
-        'people_count', 'companions', 'pickup_point', 'preferred_date', 'message', 'kvkk_accepted', 'status', 'admin_notes',
+        'people_count', 'companions', 'applicant', 'pickup_point', 'preferred_date', 'message', 'kvkk_accepted', 'status', 'admin_notes',
         'source', 'page_url', 'ip', 'user_agent',
         'assigned_to', 'assigned_by', 'assigned_at', 'assignment_note',
         'referral_link_id', 'referred_by',
@@ -50,6 +51,7 @@ class ReservationRequest extends Model
         return [
             'people_count' => 'integer',
             'companions' => 'array',
+            'applicant' => 'array',
             'preferred_date' => 'date',
             'kvkk_accepted' => 'boolean',
             'assigned_at' => 'datetime',
@@ -108,18 +110,19 @@ class ReservationRequest extends Model
     }
 
     /**
-     * Başvuran + yanında getirdikleri: [['name' => .., 'phone' => ..], ...].
-     * Eski kayıtlarda arkadaş listesi yoktur; yalnız başvuran döner.
+     * Başvuran + yanında getirdikleri: [['name' => .., 'phone' => .., (varsa) 'tc_no', 'passport_no',
+     * 'is_foreign', 'birth_date', 'gender'], ...]. Eski kayıtlarda arkadaş listesi ve ek bilgiler yoktur.
      *
-     * @return array<int, array{name: string, phone: ?string}>
+     * @return array<int, array<string, mixed>>
      */
     public function getPeopleAttribute(): array
     {
-        $people = [['name' => (string) $this->name, 'phone' => $this->phone]];
+        $details = ['is_foreign', 'tc_no', 'passport_no', 'birth_date', 'gender'];
+        $people = [['name' => (string) $this->name, 'phone' => $this->phone] + Arr::only((array) $this->applicant, $details)];
 
         foreach ((array) $this->companions as $companion) {
             if (filled($companion['name'] ?? null)) {
-                $people[] = ['name' => (string) $companion['name'], 'phone' => $companion['phone'] ?? null];
+                $people[] = ['name' => (string) $companion['name'], 'phone' => $companion['phone'] ?? null] + Arr::only($companion, $details);
             }
         }
 

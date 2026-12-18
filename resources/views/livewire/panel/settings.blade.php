@@ -39,7 +39,22 @@
                             </div>
                         @else
                             <label class="p-field" style="{{ ($field['half'] ?? false) ? '' : 'grid-column:1/-1' }}" wire:key="f-{{ $key }}"><span>{{ $field['label'] }}</span>
-                                @if ($type === 'textarea')
+                                @if ($type === 'secret')
+                                    <input class="p-input @error($model) is-invalid @enderror" type="password" wire:model.blur="{{ $model }}" @disabled($readonly) maxlength="{{ $field['max'] ?? 1000 }}" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="{{ ($secretsSet[$key] ?? false) ? '•••••••• kayıtlı (değiştirmek için yenisini yapıştır)' : 'Anahtarı buraya yapıştır' }}">
+                                    @if ($key === \App\Services\Instagram\InstagramFeed::TOKEN && ($secretsSet[$key] ?? false))
+                                        <span class="p-help" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center">
+                                            <span>{{ $instagramStatus }}</span>
+                                            <button type="button" class="p-link" wire:click="syncInstagram" wire:loading.attr="disabled" wire:target="syncInstagram">Şimdi çek</button>
+                                            @unless ($readonly)<button type="button" class="p-link" style="color:#c0392b" wire:click="forgetInstagram" wire:confirm="Instagram anahtarı kaldırılsın mı? Bantta yeniden tur görselleri görünür.">Anahtarı kaldır</button>@endunless
+                                        </span>
+                                    @endif
+                                @elseif ($type === 'select')
+                                    <select class="p-input @error($model) is-invalid @enderror" wire:model="{{ $model }}" @disabled($readonly)>
+                                        @foreach ($field['options'] as $value => $optionLabel)
+                                            <option value="{{ $value }}">{{ $optionLabel }}</option>
+                                        @endforeach
+                                    </select>
+                                @elseif ($type === 'textarea')
                                     <textarea class="p-input @error($model) is-invalid @enderror" rows="{{ $key === 'pickup_points' ? 6 : 3 }}" wire:model.blur="{{ $model }}" maxlength="{{ $field['max'] ?? 1000 }}" placeholder="{{ $field['placeholder'] ?? '' }}"></textarea>
                                 @else
                                     <input class="p-input @error($model) is-invalid @enderror" type="{{ $type }}" wire:model.blur="{{ $model }}" @disabled($readonly) @if ($type !== 'number') maxlength="{{ $field['max'] ?? 255 }}" @endif placeholder="{{ $field['placeholder'] ?? '' }}" @if ($type === 'number') inputmode="numeric" min="{{ $field['min'] ?? 0 }}" max="{{ $field['max'] ?? 9999 }}" @endif @if (in_array($type, ['email', 'url'], true)) autocapitalize="none" @endif>

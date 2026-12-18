@@ -9,7 +9,7 @@
                 <img src="{{ versioned_asset('images/brand/logo-mark.svg') }}" alt="" width="32" height="32" loading="lazy">
                 <span>{{ site_name() }}</span>
             </a>
-            <p>{{ setting('footer_text', 'Recep Tayyip Erdoğan Üniversitesi öğrencilerinin gezi topluluğu. Her hafta sonu yeni bir rota.') }}</p>
+            <p>{{ setting('footer_text', 'Rize çıkışlı öğrenci gezileri. Her hafta sonu yeni bir rota.') }}</p>
         </div>
 
         <nav class="link-list footer-links" aria-label="Alt menü">
@@ -39,7 +39,7 @@
         @endif
     </div>
     <div class="wrap footer-bottom">
-        <span>© {{ date('Y') }} {{ site_name() }}<span class="only-desktop-inline"> · {{ setting('footer_short', 'Recep Tayyip Erdoğan Üniversitesi öğrenci gezi topluluğu') }}</span></span>
+        <span>© {{ date('Y') }} {{ site_name() }}<span class="only-desktop-inline"> · {{ setting('footer_short', 'Rize çıkışlı öğrenci gezileri') }}</span></span>
         <span class="only-mobile">Formlarla paylaştığın bilgiler yalnız sana dönüş yapmak için kullanılır.</span>
         <nav class="footer-nav only-desktop" aria-label="Alt bağlantılar">
             <a href="{{ route('contact') }}">İletişim</a>

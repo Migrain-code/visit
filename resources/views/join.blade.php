@@ -110,6 +110,7 @@
                         <input class="input @error('phone') is-invalid @enderror" type="tel" name="phone" value="{{ old('phone') }}" placeholder="05xx xxx xx xx" required maxlength="30" autocomplete="tel" inputmode="tel">
                         @error('phone')<span class="field-error">{{ $message }}</span>@enderror
                     </label>
+                    @include('partials.person-details', ['name' => '', 'key' => '', 'values' => old() ?: [], 'self' => true])
                 </div>
 
                 @foreach ($companions as $i => $companion)
@@ -128,20 +129,25 @@
             @error('companions')<p class="field-error">{{ $message }}</p>@enderror
 
             {{-- ===== Biniş ===== --}}
-            @if ($pickupPoints !== [])
-                <section class="form-section">
-                    <h2 class="form-title">Nereden bineceksiniz?</h2>
+            @php $pickupOther = old('pickup_other', $pickup !== null && ! in_array($pickup, $pickupPoints, true) ? $pickup : ''); @endphp
+            <section class="form-section">
+                <h2 class="form-title">Nereden bineceksiniz?</h2>
+                @if ($pickupPoints !== [])
                     <div class="choice-chips">
                         @foreach ($pickupPoints as $point)
                             <label class="choice">
-                                <input type="radio" name="pickup_point" value="{{ $point }}" @checked($pickup === $point)>
+                                <input type="radio" name="pickup_point" value="{{ $point }}" @checked($pickup === $point && $pickupOther === '')>
                                 <span>@include('partials.icon', ['name' => 'check', 'size' => 16, 'stroke' => 2.6])<span>{{ $point }}</span></span>
                             </label>
                         @endforeach
                     </div>
-                    @error('pickup_point')<p class="field-error">{{ $message }}</p>@enderror
-                </section>
-            @endif
+                @endif
+                <label class="field pickup-other">
+                    <span class="field-label">{{ $pickupPoints !== [] ? 'Listede yoksa yaz' : 'Biniş yeri' }} <span class="field-optional">(otel adı, adres, durak)</span></span>
+                    <input class="input @error('pickup_point') is-invalid @enderror" type="text" name="pickup_other" value="{{ $pickupOther }}" maxlength="150" autocomplete="off" placeholder="Örn. Otel Kaçkar, Rize merkez">
+                </label>
+                @error('pickup_point')<p class="field-error">{{ $message }}</p>@enderror
+            </section>
 
             {{-- ===== Not ===== --}}
             <section class="form-section">

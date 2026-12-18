@@ -8,10 +8,12 @@ use App\Models\ReferralLink;
 use App\Models\ReservationRequest;
 use App\Models\TourDeparture;
 use App\Services\Security\Recaptcha;
+use App\Support\BirthDate;
 use App\Support\Notifications\Notify;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -113,6 +115,16 @@ class ContactController extends Controller
     {
         $data = $request->safe()->except(['kvkk', 'website', 'form', 'ref', Recaptcha::FIELD]);
         $isJoin = $request->input('form') === 'join';
+
+        // Kişi başına ek bilgiler (TC/pasaport, doğum tarihi, cinsiyet): başvuranınki `applicant`,
+        // arkadaşlarınki kendi satırlarında saklanır; "Gruba dönüştür" yolcu kartlarına taşır.
+        $data['applicant'] = $isJoin ? (self::personDetails($data) ?: null) : null;
+        if (isset($data['companions'])) {
+            $data['companions'] = collect($data['companions'])
+                ->map(fn (array $row) => ['name' => $row['name'], 'phone' => $row['phone'] ?? null] + self::personDetails($row))
+                ->all();
+        }
+        $data = Arr::except($data, self::PERSON_DETAILS);
         $link = $request->referralLink();
 
         if ($link) {
@@ -162,6 +174,24 @@ class ContactController extends Controller
         return redirect()->route('contact.thanks')
             ->with('reservation_sent', true)
             ->with('reservation_kind', $isJoin ? 'join' : 'contact');
+    }
+
+    /** Katılım formunda kişi başına istenebilen ek bilgiler. */
+    private const PERSON_DETAILS = ['is_foreign', 'tc_no', 'passport_no', 'birth_date', 'gender'];
+
+    /**
+     * Doldurulmuş ek bilgiler (boşlar atılır, doğum tarihi "Y-m-d").
+     *
+     * @param  array<string, mixed>  $row
+     * @return array<string, mixed>
+     */
+    private static function personDetails(array $row): array
+    {
+        $details = Arr::only($row, self::PERSON_DETAILS);
+        $details['birth_date'] = BirthDate::toDate($details['birth_date'] ?? null);
+        $details['is_foreign'] = ! empty($details['is_foreign']) ? true : null;
+
+        return array_filter($details, fn ($value) => $value !== null && $value !== '');
     }
 
     public function thanks(Request $request): View

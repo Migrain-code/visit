@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\TourDeparture;
+use App\Services\Instagram\InstagramFeed;
 use Illuminate\View\View;
 
 /**
@@ -18,19 +20,23 @@ class HomeController extends Controller
     {
         $all = app('site.tours');
         $tours = $all->take(self::MAX_TOURS)->values();
+        // Panelde Turlar listesinden sabitlenen turlar (sitedeki sırayla); hero'da sırayla kayar.
+        // Hiç yoksa hero kartında sıradaki tur, büyük görselde ayarlardaki görsel durur.
+        $featured = $all->where('is_featured', true)->take(TourDeparture::FEATURED_MAX)->values();
 
         return view('home', [
             'tours' => $tours,
-            // Panelde Turlar listesinden sabitlenen tur; yoksa hero kartında sıradaki tur görünür.
-            'featuredTour' => $all->firstWhere('is_featured', true),
+            'featuredTours' => $featured,
             'facts' => $this->facts(),
             'features' => $this->features(),
             'steps' => $this->steps(),
-            'instagramPhotos' => $tours->pluck('image')->filter()->unique()->take(4)->values(),
+            // Instagram anahtarı girildiyse hesabın son gönderileri, değilse tur görselleri.
+            'instagramPhotos' => collect(app(InstagramFeed::class)->photos(4))
+                ->whenEmpty(fn () => $tours->pluck('image')->filter()->unique()->take(4)->values()),
             'metaTitle' => setting('meta_title', site_name().' | '.setting('site_tagline', 'Keşfet · Tanış · Yaşa')),
             'metaDescription' => setting('meta_description'),
             'canonical' => url('/'),
-            'ogImage' => media_url($all->firstWhere('is_featured', true)?->image ?: setting('hero_image')),
+            'ogImage' => media_url($featured->first()?->image ?: setting('hero_image')),
         ]);
     }
 

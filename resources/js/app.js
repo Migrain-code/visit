@@ -12,6 +12,7 @@ document.addEventListener('DOMContentLoaded', () => {
     installPrompt();
     recaptcha();
     sliders();
+    heroSlider();
     tracking();
     resendTimer();
 });
@@ -172,6 +173,36 @@ function joinForm() {
 
     form.addEventListener('change', (event) => {
         if (event.target.name === 'tour_departure_id') refresh();
+
+        // Yabancı uyruklu: TC yerine pasaport alanı açılır.
+        const foreign = event.target.closest?.('[data-foreign-toggle]');
+        if (foreign) {
+            const box = foreign.closest('[data-identity]');
+            const tc = box?.querySelector('[data-identity-tc]');
+            const passport = box?.querySelector('[data-identity-passport]');
+            if (tc) tc.hidden = foreign.checked;
+            if (passport) passport.hidden = !foreign.checked;
+            (foreign.checked ? passport : tc)?.querySelector('input')?.focus();
+        }
+    });
+
+    // Doğum tarihi "GG.AA.YYYY": noktalar yazarken kendiliğinden gelir (silerken karışmaz).
+    form.addEventListener('input', (event) => {
+        const input = event.target.closest?.('[data-date-mask]');
+        if (!input || (event.inputType || '').startsWith('delete')) return;
+
+        const iso = input.value.trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+        if (iso) {
+            input.value = `${iso[3].padStart(2, '0')}.${iso[2].padStart(2, '0')}.${iso[1]}`;
+            return;
+        }
+
+        const digits = input.value.replace(/\D/g, '').slice(0, 8);
+        let out = digits.slice(0, 2);
+        if (digits.length > 2) out += `.${digits.slice(2, 4)}`;
+        if (digits.length > 4) out += `.${digits.slice(4)}`;
+        if (digits.length === 2 || digits.length === 4) out += '.';
+        input.value = out;
     });
 
     refresh();
@@ -236,6 +267,86 @@ function sliders() {
 
         update();
     });
+}
+
+/*
+ * Ana sayfa hero'su: panelde sabitlenen turlar sırayla kayar (görsel + kart + telefondaki
+ * çip birlikte değişir). Üstteki çizgiler süreyi gösterir; fare üstündeyken, sekme
+ * gizliyken ve "hareketi azalt" açıkken kendiliğinden geçmez. Oklar, klavye ve telefonda
+ * yana kaydırma da çalışır. Tek tur varsa hiç başlamaz.
+ */
+function heroSlider() {
+    const root = document.querySelector('[data-hero-slider]');
+    if (!root) return;
+
+    const slides = [...root.querySelectorAll('[data-hero-slide]')];
+    const total = slides.length;
+    if (total < 2) return;
+
+    const cards = [...root.querySelectorAll('[data-hero-card]')];
+    const chips = [...root.querySelectorAll('[data-hero-chip]')];
+    const bars = [...root.querySelectorAll('[data-hero-bar]')];
+    const interval = Number(root.dataset.interval) || 5500;
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let index = 0;
+    let elapsed = 0;
+    let hovering = false;
+    let last = performance.now();
+
+    const paint = () => {
+        bars.forEach((bar, n) => {
+            const progress = n < index ? 1 : n > index ? 0 : (still.matches ? 1 : Math.min(1, elapsed / interval));
+            bar.style.setProperty('--p', progress.toFixed(3));
+        });
+    };
+
+    const show = (target) => {
+        index = (target + total) % total;
+        elapsed = 0;
+        slides.forEach((el, n) => el.classList.toggle('is-active', n === index));
+        [cards, chips].forEach((list) => list.forEach((el, n) => { el.hidden = n !== index; }));
+        paint();
+    };
+
+    const loop = (now) => {
+        const step = Math.min(100, now - last);
+        last = now;
+        if (!hovering && !still.matches && !document.hidden) {
+            elapsed += step;
+            if (elapsed >= interval) show(index + 1);
+        }
+        paint();
+        requestAnimationFrame(loop);
+    };
+
+    root.querySelector('[data-hero-prev]')?.addEventListener('click', () => show(index - 1));
+    root.querySelector('[data-hero-next]')?.addEventListener('click', () => show(index + 1));
+    root.addEventListener('mouseenter', () => { hovering = true; });
+    root.addEventListener('mouseleave', () => { hovering = false; });
+    root.addEventListener('focusin', () => { hovering = true; });
+    root.addEventListener('focusout', () => { hovering = false; });
+    root.addEventListener('keydown', (event) => {
+        if (event.key === 'ArrowRight') show(index + 1);
+        if (event.key === 'ArrowLeft') show(index - 1);
+    });
+
+    // Telefonda yana kaydırma: dikey kaydırmaya dokunulmaz, yalnız belirgin yatay hareket sayılır.
+    let startX = null;
+    let startY = 0;
+    root.addEventListener('touchstart', (event) => {
+        startX = event.touches[0].clientX;
+        startY = event.touches[0].clientY;
+    }, { passive: true });
+    root.addEventListener('touchend', (event) => {
+        if (startX === null) return;
+        const dx = event.changedTouches[0].clientX - startX;
+        const dy = event.changedTouches[0].clientY - startY;
+        startX = null;
+        if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5) show(index + (dx < 0 ? 1 : -1));
+    }, { passive: true });
+
+    paint();
+    requestAnimationFrame(loop);
 }
 
 function registerServiceWorker() {

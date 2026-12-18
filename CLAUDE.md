@@ -1,7 +1,7 @@
 # RTEÜ Geziyor — devir notu (Claude için)
 
 Bu dosya, projeye yeni bir Claude oturumunda devam edilsin diye yazıldı. Proje önce `~/Desktop/montaj`
-(DOST MONTAJ) altyapısından "Visit Tur" olarak kuruldu, sonra **kökten sadeleştirilip** üniversite öğrenci
+(DOST MONTAJ) altyapısından "Visit Tur" olarak kuruldu, sonra **kökten sadeleştirilip** öğrenci
 gezi topluluğu **RTEÜ Geziyor** için tek sayfalık site + mobil odaklı operasyon paneline dönüştürüldü.
 
 Kullanıcı Türkçe yazar, kısa ve gündelik mesajlar atar. İşi baştan sona devretmeyi sever ("bitince
@@ -24,7 +24,21 @@ bana bildir"). Cevapları Türkçe ver.
 
 **Site (Aralık 2026 yeniden tasarım):** ana sayfa (hero, en çok 10 tur kartı, nasıl katılırım, Instagram),
 tur sayfası `/tur/{id}-{slug}` (`TourController`, program/dahil/hariç/gereksinim), katılım formu `/katil?tur=` (başvuran +
-arkadaşlar `companions` + `pickup_point`, `contact.store`'a gider), `/iletisim`, `/is-basvurusu`. Tasarım kaynağı:
+arkadaşlar `companions` + `pickup_point`, `contact.store`'a gider), `/iletisim`, `/is-basvurusu`.
+**Katılım formunda kişi bilgileri** (`App\Support\Site\JoinFields`, Site ayarları → "Katılım formu" sekmesi, her alan
+Zorunlu/İsteğe bağlı/Sorma; varsayılan TC + doğum tarihi + cinsiyet zorunlu, arkadaş telefonu isteğe bağlı): TC (yabancıysa
+kutu → pasaport), doğum tarihi (GG.AA.YYYY, `data-date-mask`), cinsiyet; görünüm `partials/person-details`, kurallar
+`StoreReservationRequest::personRules` (aynı TC formda tekrar edemez, hata tekrar edende). Başvuranınki
+`reservation_requests.applicant` (json), arkadaşlarınki `companions[]` içinde; `ReservationRequest::people` hepsini verir,
+"Gruba dönüştür" (`Groups\Form::fillFromRequest`) yolcu kartlarına doldurur. Talepler ekranında TC maskeli; e-postada
+TC yok. Biniş: seçenek çipleri + "Listede yoksa yaz" (`pickup_other` seçimin önüne geçer). Testlerde yalnız ad soran
+eski form için `TestCase::askOnlyNamesInJoinForm()`.
+**Instagram bandı** (`App\Services\Instagram\InstagramFeed`): Site ayarları → Marka'daki "Instagram erişim anahtarı"
+(`instagram_token`, tür `secret`: tarayıcıya hiç gitmez, boş kaydet = eskisi kalır, yalnız süper yönetici; "Şimdi çek",
+"Anahtarı kaldır") ile `graph.instagram.com/me/media`'dan son 8 gönderi; görseller `public` diskte `instagram/`
+(WebP, video → kapak), liste `instagram_feed` ayarında. `instagram:sync` saat başı :17 (`InProcess`), anahtar 7 günde bir
+`refresh_access_token` ile yenilenir (60 gün geçerli). Hata `instagram_error`'a yazılır, eski gönderiler kalır; anahtar
+log'a/mesaja yazılmaz (`safeMessage`). Anahtar yoksa/boşsa bant tur görsellerini gösterir. Tasarım kaynağı:
 artifact tuvali (bkz. hafıza `redesign-plan`). Site metinleri `App\Support\Site\TourCopy`, ikonlar `partials/icon`.
 Tur listesi/takvim/blog/galeri/SEO modülü vb. eskiden kaldırıldı; eski tabloları DB'de duruyor.
 
@@ -46,9 +60,12 @@ adlarıyla duruyor. Sistem komutları `/panel/sistem` (`Panel\SystemCommands`, o
 yolcu/koltuk, ücret). Gruplar araması TC'yi de bulur. **Tur galerisi:** `tour_departures.gallery` (json, kapak hariç, en çok
 `GALLERY_MAX`=30), `TourDeparture::slides` = kapak + galeri; formda `#[Locked] image/gallery` (istemci yol yazamaz),
 yükleme `tours/gallery/` (WebP), kaydedince çıkarılanlar diskten silinir; sitede `[data-slider]` (scroll-snap +
-`app.js sliders()`). **Öne çıkan tur:** `is_featured` (tek tur, `toggleFeatured()`), Turlar listesinde 📌
-(`Tours\Index::pin`, `reorder` yetkisi; kartın içinde sağda yuvarlak düğme), ana sayfa hero kartı ve BÜYÜK GÖRSELİ
-`featuredTour`'un kapağı (yoksa ayarlardaki `hero_image` + sıradaki tur). Göç
+`app.js sliders()`). **Öne çıkan turlar:** `is_featured` (BİRDEN ÇOK, en çok `TourDeparture::FEATURED_MAX`=6 yaklaşan tur;
+`toggleFeatured()` yalnız kendi bayrağını çevirir, `featuredCount()`), Turlar listesinde 📌 (`Tours\Index::pin`,
+`reorder` yetkisi; kartın içinde sağda yuvarlak düğme). Ana sayfa (`HomeController` → `featuredTours`): sağdaki büyük
+görsel + kart sabitlenen turların slider'ı (`[data-hero-slider]`, `app.js heroSlider()`: 5,5 sn, ilerleme çubukları,
+oklar, ←/→, kaydırma, üstüne gelince/sekme gizliyken durur, reduced-motion); telefonda görselin turu `hero-chip`.
+Tek tur sabitliyse slider yok; hiç yoksa ayarlardaki `hero_image` + sıradaki tur. Göç
 `2026_12_18_000001_add_gallery_and_featured_to_tour_departures`. Panel düzeninde ızgara yalnız `.p-app.has-side`
 (misafir/giriş ekranı tam genişlik).
 
@@ -77,9 +94,13 @@ Tur formu (`Panel\Tours\Form`) açıklamayı düz metin olarak düzenler: boş s
 listesi (`htmlToText`/`textToHtml`, kaydedince `<ul><li>` korunur). Rozetler `TourDeparture::BADGES`.
 
 **Yolcu Ekle** (`Panel\Groups\Form`, kurallar `GroupSaver::rules`): tur seç → yolcu kartlarını gir (ad, soyad, TC, telefon, nereden
-binecek, cinsiyet, yaş, not) → kaydet → bir **grup** olur. Ad boşsa `TourGroup::nextName()` "Grup 1, 2…" verir.
+binecek, cinsiyet, doğum tarihi, not) → kaydet → bir **grup** olur. Ad boşsa `TourGroup::nextName()` "Grup 1, 2…" verir.
 İletişim kişisi/telefonu ve biniş özeti **ilk yolcudan/yolculardan türer** (`TourGroup::refreshPassengerCount`).
-`passengers.pickup_point` yolcu başına. Aynı TC formda iki satıra yazılamaz (`GroupSaver::notRepeated`; `distinct`
+`passengers.pickup_point` yolcu başına; "Nereden binecek" serbest metin + `datalist` önerileri (turun noktaları).
+**Yaş yerine doğum tarihi:** `passengers.birth_date` (`App\Support\BirthDate`: `12.05.2004`, `12/5/2004`, `12052004`,
+`2004-05-12` okur; 1900'den önce/gelecek tarih hatalı; formda `x-mask="99.99.9999"`). `age` sütunu eski kayıtlar için
+durur (`Passenger::age_years`, `birth_label` "12.05.2004" ya da "21 yaş"). Göç `2026_12_22_000001_add_birth_date_and_join_details`
+(`birth_date` + `reservation_requests.applicant`). Aynı TC formda iki satıra yazılamaz (`GroupSaver::notRepeated`; `distinct`
 satır satır yazılan anahtarlarda ÇALIŞMAZ), aynı turda başka grupta da olamaz (`uniqueInDeparture`).
 
 ### Çekirdek kural: GRUP BÖLÜNMEZ
@@ -199,7 +220,7 @@ Yetki yöneticisi süper yöneticiyi düzenleyemez; kimse kendini silemez. Testt
 cd ~/Desktop/projelerim/visit
 php artisan serve --port=8010        # site: http://127.0.0.1:8010  panel: /panel (giriş /giris)
 npm run build                        # SCSS/JS değişince (public/build depoya dahil)
-php vendor/bin/phpunit               # 468 test, hepsi geçiyor
+php vendor/bin/phpunit               # 480 test, hepsi geçiyor
 ```
 
 - **Yerel yönetici:** `admin@example.com` / `password` (süper yönetici). Canlıda zayıf parolayla hesap
@@ -233,7 +254,8 @@ offcanvas) + SCSS (site) · panel kendi SCSS'i (`panel.scss`; Tailwind yok) · F
 | Personel + yetkiler | `app/Livewire/Panel/Staff/`, `app/Support/Panel/StaffRoles.php`, `app/Enums/Permission.php`, `app/Policies/` |
 | İletişim talepleri / iş başvuruları | `app/Livewire/Panel/{Requests,Applications}.php` |
 | Dağıtım algoritması (saf) / kaydeden | `app/Services/Allocation/{VehicleAllocator,DepartureAllocator}.php` |
-| Yolcu listesi (manifesto) | `app/Http/Controllers/ManifestController.php`, `resources/views/admin/manifest.blade.php` |
+| Yolcu listesi (manifesto) + sütun seçimi (`ManifestController::COLUMNS`, `data-col`, seçim `localStorage` `manifest.hiddenColumns`, yazdırırken seçici gizli) | `app/Http/Controllers/ManifestController.php`, `resources/views/admin/manifest.blade.php`, `admin/partials/manifest-table.blade.php` |
+| Katılım formu alanları / doğum tarihi / Instagram | `app/Support/Site/JoinFields.php`, `resources/views/partials/person-details.blade.php`, `app/Support/BirthDate.php`, `app/Services/Instagram/InstagramFeed.php`, `app/Console/Commands/SyncInstagram.php`, testler `tests/Feature/JoinFieldsAndPassengerDetailsTest.php` |
 | Site denetleyicileri | `HomeController`, `ContactController`, `JobApplicationController` |
 | Site görünümleri | `resources/views/{home,contact,job-application,thanks}.blade.php`, `partials/{header,mobile-nav,footer,tour-card,contact-form}` |
 | Tema (renkler: lacivert `#0d2544`, güneş sarısı `#ffc530`, gök mavisi `#0d7de0`) | `resources/scss/_variables.scss`, `_theme.scss` |
@@ -242,13 +264,15 @@ offcanvas) + SCSS (site) · panel kendi SCSS'i (`panel.scss`; Tailwind yok) · F
 | Bildirimler | `app/Notifications/`, `app/Support/Notifications/{Notify,NotificationType}.php`, `app/Http/Controllers/Panel/PushSubscriptionController.php`, `public/sw.js` |
 | Göç: panel yeniden tasarım + bildirimler | `database/migrations/2026_12_17_000001_add_panel_redesign_and_notifications.php` |
 | Panel komut listesi | `app/Support/Console/CommandCatalog.php` (SEO komutları kaldırıldı). "Test verilerini temizle" = `data:clear-operations` (`ClearOperationData`): yolcu, grup, tura atanan araç, komisyon, kasa hareketi siler; tur, personel, filo, ayarlar, talepler, başvurular kalır |
-| Site ayarları | `app/Livewire/Panel/Settings.php` (`schema()`: marka/iletişim/Instagram/logo, ana sayfa, operasyon, SEO/analitik) |
+| Site ayarları | `app/Livewire/Panel/Settings.php` (`schema()`: marka/iletişim/Instagram/logo, ana sayfa, operasyon, katılım formu, SEO/analitik; alan türleri text/textarea/image/select/secret, `'super' => true` yalnız süper yönetici) |
 | Göç: sadeleştirme + yetki + komisyon + kasa + iş başvurusu | `database/migrations/2026_09_23_000001_simplify_tours_and_add_finance.php` |
 | Örnek tur verisi | `database/seeders/data/tours.php` |
 | Kullanıcıya yönelik belge | `README.md` |
 
 ## Kullanıcının tasarım tercihleri
 
+- **Marka yalnız "RTEÜ Geziyor".** Sitede/panelde "Recep Tayyip Erdoğan Üniversitesi" adı GEÇMEZ (üniversiteyle bağı yok,
+  kullanıcı isteği 18.12.2026). Tanıtım metni: "Rize çıkışlı öğrenci gezileri".
 - Referans: gönderdiği telefon mockup'ı (lacivert üst bar, sarı GEZİYOR, hero kartı, 2 sütun tur kartları,
   sarı fiyat düğmesi, 4'lü şerit, Instagram bandı). "Hata görmek istemiyorum": JS hatası, yatay taşma, kırık görsel
   bırakma; her değişiklikte telefon genişliğinde kontrol et (scratchpad'de puppeteer QA betiği kalıbı var:

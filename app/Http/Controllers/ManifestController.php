@@ -14,6 +14,20 @@ use Illuminate\View\View;
  */
 class ManifestController extends Controller
 {
+    /** Listede seçilebilen sütunlar (kutular sayfada; kapatılan sütun ekranda ve PDF'te gizlenir). */
+    public const COLUMNS = [
+        'no' => 'Sıra',
+        'group' => 'Grup',
+        'name' => 'Adı soyadı',
+        'identity' => 'T.C. / Pasaport',
+        'phone' => 'Telefon',
+        'birth' => 'Doğum tarihi',
+        'gender' => 'Cinsiyet',
+        'pickup' => 'Biniş yeri',
+        'notes' => 'Not',
+        'sign' => 'Bindi (imza)',
+    ];
+
     public function __invoke(TourDeparture $departure): View
     {
         // Bu adres panelin DIŞINDA: pasife alınan hesap paneli açamaz ama oturumu sürebilir.
@@ -36,6 +50,7 @@ class ManifestController extends Controller
             'departure' => $departure,
             'vehicles' => $vehicles,
             'waiting' => $waiting,
+            'columns' => self::COLUMNS,
         ]);
     }
 }

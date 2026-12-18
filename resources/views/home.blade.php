@@ -5,8 +5,13 @@
 @section('content')
     @php
         $variants = app(\App\Services\Media\ImageVariants::class);
-        $next = ($featuredTour ?? null) ?: ($tours->first(fn ($tour) => ! $tour->is_full) ?? $tours->first());
-        $nextLabel = ($featuredTour ?? null) ? 'Öne çıkan tur' : 'Sıradaki tur';
+        $featuredTours = $featuredTours ?? collect();
+        // Sabit tur yoksa kartta sıradaki (dolmamış) tur durur, büyük görsel ayarlardakidir.
+        $heroCards = $featuredTours->isNotEmpty()
+            ? $featuredTours
+            : collect([$tours->first(fn ($tour) => ! $tour->is_full) ?? $tours->first()])->filter()->values();
+        $cardLabel = $featuredTours->isNotEmpty() ? 'Öne çıkan tur' : 'Sıradaki tur';
+        $sliding = $featuredTours->count() > 1;
         $openCount = $tours->reject->is_full->count();
         $months = $tours->map(fn ($tour) => $tour->starts_at?->translatedFormat('F'))->filter()->unique()->values();
         $monthRange = $months->count() > 1 ? $months->first().' – '.$months->last() : $months->first();
@@ -14,24 +19,48 @@
 
     {{-- ================= Hero ================= --}}
     <div class="wrap">
-        <section class="hero" aria-label="Öne çıkan">
+        <section @class(['hero', 'has-slides' => $sliding]) aria-label="Öne çıkan" @if ($sliding) data-hero-slider data-interval="5500" aria-roledescription="carousel" @endif>
             <div class="hero-media">
-                {{-- Öne çıkan tur sabitlendiyse büyük görsel onun kapağıdır; değilse ayarlardaki görsel. --}}
-                <x-bg-picture :path="($featuredTour ?? null)?->image ?: setting('hero_image')" :fallback="asset('images/placeholder.svg')" :mobile="[720, 1000]" :widths="[1000, 1600]" :priority="true" />
-                @if ($next)
-                    <a class="hero-next" href="{{ $next->public_url }}">
-                        <img src="{{ $variants->url($next->image, 160, 160) ?? $next->image_url }}" alt="" width="60" height="60" loading="lazy" decoding="async">
+                {{-- Sabitlenen turların kapakları sırayla kayar; hiç sabit tur yoksa ayarlardaki görsel. --}}
+                @forelse ($featuredTours as $tour)
+                    <x-bg-picture class="hero-slide{{ $loop->first ? ' is-active' : '' }}" data-hero-slide :path="$tour->image ?: setting('hero_image')" :fallback="asset('images/placeholder.svg')" :mobile="[720, 1000]" :widths="[1000, 1600]" :priority="$loop->first" />
+                @empty
+                    <x-bg-picture :path="setting('hero_image')" :fallback="asset('images/placeholder.svg')" :mobile="[720, 1000]" :widths="[1000, 1600]" :priority="true" />
+                @endforelse
+                @if ($sliding)
+                    <div class="hero-bars" aria-hidden="true">
+                        @foreach ($featuredTours as $tour)
+                            <span class="hero-bar" data-hero-bar><i></i></span>
+                        @endforeach
+                    </div>
+                    <div class="hero-arrows">
+                        <button type="button" class="hero-arrow" data-hero-prev aria-label="Önceki tur">@include('partials.icon', ['name' => 'chevron-left', 'size' => 20, 'stroke' => 2.2])</button>
+                        <button type="button" class="hero-arrow" data-hero-next aria-label="Sonraki tur">@include('partials.icon', ['name' => 'chevron-right', 'size' => 20, 'stroke' => 2.2])</button>
+                    </div>
+                @endif
+                @foreach ($heroCards as $card)
+                    <a class="hero-next" href="{{ $card->public_url }}" data-hero-card @if (! $loop->first) hidden @endif>
+                        <img src="{{ $variants->url($card->image, 160, 160) ?? $card->image_url }}" alt="" width="60" height="60" loading="lazy" decoding="async">
                         <span class="hero-next-text">
-                            <small>{{ $nextLabel }}{{ ($rel = TourCopy::relativeDay($next)) ? ' · '.$rel : '' }}</small>
-                            <strong>{{ $next->title }}@if ($next->price_label) · {{ $next->price_label }}@endif</strong>
+                            <small>{{ $cardLabel }}{{ ($rel = TourCopy::relativeDay($card)) ? ' · '.$rel : '' }}</small>
+                            <strong>{{ $card->title }}@if ($card->price_label) · {{ $card->price_label }}@endif</strong>
                         </span>
+                        @if ($sliding)
+                            <span class="hero-next-count">{{ $loop->iteration }} / {{ $heroCards->count() }}</span>
+                        @endif
                         <span class="hero-next-go">@include('partials.icon', ['name' => 'arrow-right', 'size' => 18, 'stroke' => 2.2])</span>
                     </a>
-                @endif
+                @endforeach
             </div>
             <div class="hero-copy">
                 <span class="hero-pill"><span class="dot"></span>{{ $openCount > 0 ? 'Kayıtlar açık · '.$openCount.' tur' : 'Yeni rotalar yakında' }}</span>
                 <div class="hero-text">
+                    {{-- Telefonda büyük görselin hangi tura ait olduğu: görselle birlikte değişir. --}}
+                    @foreach ($featuredTours as $tour)
+                        <a class="hero-chip" href="{{ $tour->public_url }}" data-hero-chip @if (! $loop->first) hidden @endif>
+                            <small>Öne çıkan</small><span>{{ $tour->title }}@if ($tour->price_label) · {{ $tour->price_label }}@endif</span>@include('partials.icon', ['name' => 'chevron-right', 'size' => 16, 'stroke' => 2.4])
+                        </a>
+                    @endforeach
                     <span class="eyebrow is-sun">{{ setting('site_tagline', 'Keşfet · Tanış · Yaşa') }}</span>
                     <h1 class="hero-title">
                         {{ setting('hero_title', 'Bu haftanın') }}@if (setting('hero_highlight', 'rotaları.'))<br><em>{{ setting('hero_highlight', 'rotaları.') }}</em>@endif

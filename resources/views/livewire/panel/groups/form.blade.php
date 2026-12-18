@@ -79,16 +79,10 @@
                         </label>
                     @endif
 
+                    {{-- Listeden seçilir ya da elle yazılır (otel adı, adres…): öneriler turun buluşma noktaları. --}}
                     <label class="p-field"><span>Nereden binecek</span>
-                        <select class="p-input" wire:model="passengers.{{ $i }}.pickup_point">
-                            <option value="">Seç</option>
-                            @foreach ($pickupPoints as $point)
-                                <option value="{{ $point }}">{{ $point }}</option>
-                            @endforeach
-                            @if (filled($p['pickup_point'] ?? null) && ! in_array($p['pickup_point'], $pickupPoints, true))
-                                <option value="{{ $p['pickup_point'] }}">{{ $p['pickup_point'] }}</option>
-                            @endif
-                        </select>
+                        <input class="p-input @error('passengers.'.$i.'.pickup_point') is-invalid @enderror" type="text" list="pickup-options" placeholder="{{ $pickupPoints !== [] ? 'Seç ya da yaz (otel, adres…)' : 'Otel adı, adres, durak…' }}" wire:model.blur="passengers.{{ $i }}.pickup_point" autocomplete="off" maxlength="150">
+                        @error('passengers.'.$i.'.pickup_point')<span class="p-error">{{ $message }}</span>@enderror
                     </label>
 
                     <div class="p-grid2 p-grid2--tight" style="align-items:end">
@@ -98,10 +92,14 @@
                                 <button type="button" role="radio" aria-checked="{{ ($p['gender'] ?? null) === 'male' ? 'true' : 'false' }}" @class(['is-on' => ($p['gender'] ?? null) === 'male']) wire:click="setGender({{ $i }}, 'male')">Erkek</button>
                             </div>
                         </div>
-                        <label class="p-field"><span>Yaş</span>
-                            <input class="p-input @error('passengers.'.$i.'.age') is-invalid @enderror" type="number" placeholder="Yaş" min="0" max="120" inputmode="numeric" wire:model="passengers.{{ $i }}.age">
+                        <label class="p-field"><span>Doğum tarihi</span>
+                            <input class="p-input @error('passengers.'.$i.'.birth_date') is-invalid @enderror" type="text" inputmode="numeric" placeholder="GG.AA.YYYY" x-mask="99.99.9999" wire:model.blur="passengers.{{ $i }}.birth_date" autocomplete="off" maxlength="10">
                         </label>
                     </div>
+                    @error('passengers.'.$i.'.birth_date')<span class="p-error">{{ $message }}</span>@enderror
+                    @if (blank($p['birth_date'] ?? null) && filled($p['age'] ?? null))
+                        <span class="p-help">Eski kayıt: {{ $p['age'] }} yaş. Doğum tarihini yazarsan yaş ondan hesaplanır.</span>
+                    @endif
 
                     <div x-data="{ more: {{ filled($p['notes'] ?? null) || ($p['is_foreign'] ?? false) ? 'true' : 'false' }} }">
                         <button type="button" class="p-link" x-show="!more" x-on:click="more = true">+ Not / yabancı uyruklu</button>
@@ -114,6 +112,11 @@
                     </div>
                 </div>
             @endforeach
+            <datalist id="pickup-options">
+                @foreach ($pickupPoints as $point)
+                    <option value="{{ $point }}"></option>
+                @endforeach
+            </datalist>
 
             @if ($errors->has('passengers.*') || $errors->has('passengers'))
                 <div class="p-note p-note--danger"><x-panel.icon name="alert" :size="18" /><div>

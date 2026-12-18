@@ -32,6 +32,14 @@ class ReferralLinkTest extends TestCase
 
     protected bool $seed = true;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Bu dosya link akışını sınar; katılım formunun ek alanları JoinFieldsTest'te.
+        $this->askOnlyNamesInJoinForm();
+    }
+
     private function tour(array $attributes = []): TourDeparture
     {
         return TourDeparture::create(array_merge([

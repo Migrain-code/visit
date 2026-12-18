@@ -10,7 +10,7 @@ class Passenger extends Model
 {
     protected $fillable = [
         'tour_group_id', 'first_name', 'last_name', 'is_foreign', 'tc_no', 'passport_no',
-        'phone', 'pickup_point', 'age', 'gender', 'notes', 'sort_order', 'boarded_at', 'boarded_by',
+        'phone', 'pickup_point', 'age', 'birth_date', 'gender', 'notes', 'sort_order', 'boarded_at', 'boarded_by',
     ];
 
     protected $attributes = [
@@ -22,6 +22,7 @@ class Passenger extends Model
         return [
             'is_foreign' => 'boolean',
             'age' => 'integer',
+            'birth_date' => 'date',
             'gender' => Gender::class,
             'boarded_at' => 'datetime',
         ];
@@ -66,6 +67,18 @@ class Passenger extends Model
     public function getFullNameAttribute(): string
     {
         return trim($this->first_name.' '.$this->last_name);
+    }
+
+    /** Yaş: doğum tarihinden hesaplanır; eski kayıtlarda elle yazılan yaş. */
+    public function getAgeYearsAttribute(): ?int
+    {
+        return $this->birth_date ? (int) $this->birth_date->diffInYears(now()) : $this->age;
+    }
+
+    /** Listelerde: "12.05.2004" (eski kayıtta "21 yaş"). */
+    public function getBirthLabelAttribute(): ?string
+    {
+        return $this->birth_date?->format('d.m.Y') ?? ($this->age !== null ? $this->age.' yaş' : null);
     }
 
     /** Kimlik: TC ya da pasaport numarası. */

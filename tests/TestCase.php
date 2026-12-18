@@ -54,4 +54,17 @@ abstract class TestCase extends BaseTestCase
 
         return parent::actingAs($user, $guard);
     }
+
+    /**
+     * Katılım formunda yalnız ad soyad + telefon istensin (TC, doğum tarihi, cinsiyet "Sorma").
+     * Eski akışı sınayan testler bunu çağırır; ek alanlar JoinFieldsTest'te sınanır.
+     */
+    protected function askOnlyNamesInJoinForm(): void
+    {
+        foreach (array_keys(\App\Support\Site\JoinFields::FIELDS) as $field) {
+            \App\Models\Setting::set(\App\Support\Site\JoinFields::settingKey($field), \App\Support\Site\JoinFields::OFF);
+        }
+
+        \App\Models\Setting::flush();
+    }
 }

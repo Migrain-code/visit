@@ -16,7 +16,7 @@
             <div class="p-note"><x-panel.icon name="info" :size="18" /><span>Ana sayfada en çok 10 tur bu sırayla görünür. Okla yukarı/aşağı taşı.</span></div>
         @endif
         @if ($canReorder && in_array($filter, ['yaklasan', 'sira'], true) && $tours->isNotEmpty())
-            <p class="p-help" style="margin:2px 4px 0;display:flex;align-items:center;gap:6px"><x-panel.icon name="pushpin" :size="14" /><span>Sabitlediğin tur ana sayfada "Öne çıkan tur" olarak görünür. Aynı anda bir tur sabitlenir.</span></p>
+            <p class="p-help" style="margin:2px 4px 0;display:flex;align-items:center;gap:6px"><x-panel.icon name="pushpin" :size="14" /><span>Sabitlediğin turlar ana sayfada sağdaki alanda sırayla kayar (en çok {{ \App\Models\TourDeparture::FEATURED_MAX }} tur).</span></p>
         @endif
     </section>
 

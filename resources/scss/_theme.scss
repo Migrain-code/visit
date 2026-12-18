@@ -160,6 +160,49 @@ a { transition: color .15s ease, background-color .15s ease, border-color .15s e
 }
 .hero-next-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; small { font-size: 12px; font-weight: 700; color: $muted; text-transform: uppercase; letter-spacing: .02em; } strong { font-size: 17px; font-weight: 800; } }
 .hero-next-go { width: 44px; height: 44px; border-radius: 14px; background: $ink; color: $sun; display: flex; align-items: center; justify-content: center; flex: none; }
+.hero-next-count { flex: none; font-size: 13px; font-weight: 700; color: $muted; font-variant-numeric: tabular-nums; }
+
+// Birden çok öne çıkan tur: görseller üst üste, etkin olan görünür (app.js heroSlider).
+.hero-slide { transition: opacity .9s ease; img { transition: transform 8s linear; } }
+.has-slides {
+    .hero-slide:not(.is-active) { opacity: 0; }
+    .hero-slide.is-active img { transform: scale(1.06); }
+    .hero-media::before { content: ''; position: absolute; inset: 0 0 auto; height: 120px; z-index: 1; background: linear-gradient(180deg, rgba($ink-deep, .45), rgba($ink-deep, 0)); pointer-events: none; }
+    .hero-pill { top: 26px; }
+    .hero-next { z-index: 2; }
+    .hero-next:not([hidden]) { animation: hero-card-in .45s ease; }
+}
+@keyframes hero-card-in { from { opacity: 0; transform: translateY(6px); } }
+.hero-bars {
+    position: absolute; z-index: 2; top: 12px; left: 18px; right: 18px; display: flex; gap: 5px; pointer-events: none;
+    @include desktop { top: 20px; left: 24px; right: 24px; gap: 6px; }
+}
+.hero-bar {
+    flex: 1; height: 3px; border-radius: 3px; background: rgba(#fff, .38); overflow: hidden;
+    i { display: block; height: 100%; border-radius: inherit; background: #fff; transform-origin: left center; transform: scaleX(var(--p, 0)); }
+    @include desktop { height: 4px; }
+}
+.hero-arrows { display: none; @include desktop { position: absolute; z-index: 2; top: 40px; right: 20px; display: flex; gap: 8px; } }
+.hero-arrow {
+    width: 44px; height: 44px; padding: 0; border-radius: 50%; border: 1px solid rgba(#fff, .35); background: rgba($ink-deep, .35); color: #fff;
+    display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background-color .15s ease;
+    &:hover, &:focus-visible { background: rgba($ink-deep, .6); }
+}
+// Telefonda: büyük görselin hangi tur olduğu (masaüstünde sağdaki kart bunu söyler).
+.hero-chip {
+    align-self: flex-start; max-width: 100%; display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px 6px 6px;
+    border-radius: 999px; border: 1px solid rgba(#fff, .28); background: rgba(#fff, .16); color: #fff; font-size: 13px; font-weight: 700;
+    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+    small { flex: none; padding: 3px 8px; border-radius: 999px; background: $sun; color: $ink; font-size: 11px; font-weight: 800; }
+    span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    &:hover, &:focus-visible { color: #fff; background: rgba(#fff, .24); }
+    @include desktop { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .hero-slide, .hero-slide img { transition: none; }
+    .has-slides .hero-slide.is-active img { transform: none; }
+    .has-slides .hero-next:not([hidden]) { animation: none; }
+}
 
 .hero-copy {
     position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 14px;
@@ -594,6 +637,17 @@ input[type='date'].input { min-width: 0; }
 .people { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }
 .person-card { background: #fff; border-radius: 22px; padding: 18px; display: flex; flex-direction: column; gap: 14px; border: 1px solid $line; }
 .person-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+// Katılım formunda kişi başına ek bilgiler (Site ayarları → Katılım formu).
+.person-identity { display: flex; flex-direction: column; gap: 10px; }
+.person-foreign { padding: 0; }
+.person-pair { display: grid; gap: 14px; @include tablet { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
+.person-gender {
+    border: 0; padding: 0; margin: 0;
+    legend { float: left; width: 100%; padding: 0; margin: 0 0 6px; }
+    .choice-chips { clear: both; }
+    .choice > span { min-width: 92px; justify-content: center; }
+}
+.pickup-other { margin-top: 12px; }
 .person-name { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 15px; }
 .person-no { width: 28px; height: 28px; border-radius: 9px; background: $line-soft; display: flex; align-items: center; justify-content: center; font-size: 13px; &.is-sun { background: $sun; } }
 .person-role { font-size: 12px; color: $muted; font-weight: 600; }

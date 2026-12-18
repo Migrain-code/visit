@@ -9,6 +9,7 @@ use App\Models\ReservationRequest;
 use App\Models\TourDeparture;
 use App\Models\TourGroup;
 use App\Services\Groups\GroupSaver;
+use App\Support\BirthDate;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
@@ -90,6 +91,7 @@ class Form extends PanelPage
             'pickup_point' => (string) $p->pickup_point,
             'gender' => $p->gender?->value,
             'age' => $p->age !== null ? (string) $p->age : '',
+            'birth_date' => BirthDate::format($p->birth_date),
             'notes' => (string) $p->notes,
         ])->all() ?: [$this->blankPassenger()];
 
@@ -124,6 +126,12 @@ class Form extends PanelPage
                 'last_name' => Str::contains($person['name'], ' ') ? Str::afterLast($person['name'], ' ') : '',
                 'phone' => (string) ($person['phone'] ?? ''),
                 'pickup_point' => (string) $request->pickup_point,
+                // Katılım formunda istenen ek bilgiler (ayarlara göre; eski taleplerde yoktur).
+                'is_foreign' => (bool) ($person['is_foreign'] ?? false),
+                'tc_no' => (string) ($person['tc_no'] ?? ''),
+                'passport_no' => (string) ($person['passport_no'] ?? ''),
+                'birth_date' => BirthDate::format($person['birth_date'] ?? null),
+                'gender' => $person['gender'] ?? null,
             ] + $this->blankPassenger())
             ->concat(array_fill(0, $missing, ['pickup_point' => (string) $request->pickup_point] + $this->blankPassenger()))
             ->take(GroupSaver::MAX_PASSENGERS)
@@ -136,7 +144,7 @@ class Form extends PanelPage
     {
         return [
             'id' => null, 'first_name' => '', 'last_name' => '', 'phone' => '', 'tc_no' => '', 'passport_no' => '',
-            'is_foreign' => false, 'pickup_point' => '', 'gender' => null, 'age' => '', 'notes' => '',
+            'is_foreign' => false, 'pickup_point' => '', 'gender' => null, 'age' => '', 'birth_date' => '', 'notes' => '',
         ];
     }
 
@@ -255,6 +263,7 @@ class Form extends PanelPage
                 'pickup_point' => trim((string) ($p['pickup_point'] ?? '')),
                 'gender' => $p['gender'] ?? null,
                 'age' => ($p['age'] ?? '') === '' ? null : $p['age'],
+                'birth_date' => trim((string) ($p['birth_date'] ?? '')) ?: null,
                 'notes' => trim((string) ($p['notes'] ?? '')),
             ])->values()->all(),
         ];
