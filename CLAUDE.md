@@ -22,7 +22,11 @@ bana bildir"). Cevapları Türkçe ver.
 
 ## Proje nedir (sadeleştirilmiş hâli)
 
-**Site (Aralık 2026 yeniden tasarım):** ana sayfa (hero, en çok 10 tur kartı, nasıl katılırım, Instagram),
+**Site (Aralık 2026 yeniden tasarım):** ana sayfa (hero, en çok 10 tur kartı, nasıl katılırım, Instagram).
+Hero sol paneli masaüstünde "A · Yayla yolu" manzarası (`partials/hero-scene`: güneş, bulut çizgileri, akan yol, eve
+çıkan sarı nokta; telefonda gizli). "Nasıl katılırım?" = bento (`.bento-*`: büyük lacivert kart + `partials/bento-road`,
+3 adım, fotoğraf kutusu + `fact_1_text` etiketi, altta 4 "neden" kartı; telefon/tablet 2, masaüstü 4 sütun). Süs
+hareketleri `.scene-*` (hareket azaltmada durur). Seçim 18.12.2026: hero A + nasıl 5.
 tur sayfası `/tur/{id}-{slug}` (`TourController`, program/dahil/hariç/gereksinim), katılım formu `/katil?tur=` (başvuran +
 arkadaşlar `companions` + `pickup_point`, `contact.store`'a gider), `/iletisim`, `/is-basvurusu`.
 **Katılım formunda kişi bilgileri** (`App\Support\Site\JoinFields`, Site ayarları → "Katılım formu" sekmesi, her alan

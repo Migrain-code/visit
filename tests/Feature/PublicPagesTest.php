@@ -59,6 +59,14 @@ class PublicPagesTest extends TestCase
         $response->assertSee('Güvenli ulaşım');
         $response->assertSee('Nasıl katılırım?');
         $response->assertSee('@rteugeziyor');
+
+        // Hero sol paneli "Yayla yolu" manzarası; "Nasıl katılırım?" bento: 3 adım + fotoğraf + 4 neden kartı.
+        $html = $response->getContent();
+        $this->assertStringContainsString('class="hero-scene"', $html);
+        $this->assertSame(3, substr_count($html, 'class="bento-step'));
+        $this->assertSame(4, substr_count($html, 'class="bento-feature"'));
+        $this->assertStringContainsString('class="bento-photo"', $html);
+        $response->assertDontSee('Recep Tayyip');
         $response->assertSee(route('join'), false);
         $response->assertSee(route('contact'), false);
         $response->assertSee(route('jobs.create'), false);

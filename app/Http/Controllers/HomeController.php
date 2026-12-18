@@ -7,8 +7,8 @@ use App\Services\Instagram\InstagramFeed;
 use Illuminate\View\View;
 
 /**
- * Ana sayfa: hero, kısa bilgiler, yaklaşan turlar (en çok 10), "Nasıl katılırım?",
- * "Neden Geziyor?" ve Instagram bandı. Metinler Site Ayarları'ndan değişir; boşsa
+ * Ana sayfa: hero, kısa bilgiler, yaklaşan turlar (en çok 10), "Nasıl katılırım?" (bento:
+ * 3 adım + fotoğraf + 4 "neden Geziyor" kartı) ve Instagram bandı. Metinler Site Ayarları'ndan değişir; boşsa
  * tasarımdaki varsayılanlar kullanılır.
  */
 class HomeController extends Controller
@@ -52,7 +52,7 @@ class HomeController extends Controller
     }
 
     /**
-     * "Neden Geziyor?" kartları. Ayarlardan değiştirilebilir; boşsa varsayılanlar.
+     * "Nasıl katılırım?" bölümünün altındaki dört "neden Geziyor" kartı. Ayarlardan değiştirilebilir; boşsa varsayılanlar.
      *
      * @return array<int, array{icon: string, tone: string, title: string, text: string}>
      */

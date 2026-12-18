@@ -15,6 +15,8 @@
         $openCount = $tours->reject->is_full->count();
         $months = $tours->map(fn ($tour) => $tour->starts_at?->translatedFormat('F'))->filter()->unique()->values();
         $monthRange = $months->count() > 1 ? $months->first().' – '.$months->last() : $months->first();
+        // "Nasıl katılırım?" fotoğraf kutusu: turlardan biri (yoksa hero görseli).
+        $howImage = $tours->pluck('image')->filter()->last() ?: setting('hero_image');
     @endphp
 
     {{-- ================= Hero ================= --}}
@@ -53,6 +55,7 @@
                 @endforeach
             </div>
             <div class="hero-copy">
+                @include('partials.hero-scene')
                 <span class="hero-pill"><span class="dot"></span>{{ $openCount > 0 ? 'Kayıtlar açık · '.$openCount.' tur' : 'Yeni rotalar yakında' }}</span>
                 <div class="hero-text">
                     {{-- Telefonda büyük görselin hangi tura ait olduğu: görselle birlikte değişir. --}}
@@ -117,35 +120,38 @@
             @endif
         </section>
 
-        {{-- ================= Nasıl katılırım + Neden ================= --}}
-        <section class="section how-why" id="nasil">
-            <div class="how-card">
-                <div class="how-head">
-                    <span class="eyebrow is-sun">3 ADIMDA</span>
-                    <h2>Nasıl katılırım?</h2>
+        {{-- ================= Nasıl katılırım (bento: adımlar + neden Geziyor) ================= --}}
+        <section class="section" id="nasil" aria-labelledby="nasil-title">
+            <div class="bento">
+                <div class="bento-hero">
+                    @include('partials.bento-road')
+                    <div class="bento-head">
+                        <span class="eyebrow is-sun">3 ADIMDA</span>
+                        <h2 id="nasil-title">Nasıl katılırım?</h2>
+                    </div>
+                    <a class="btn btn-sun btn-lg" href="{{ route('join') }}">Hemen kaydol @include('partials.icon', ['name' => 'arrow-right', 'size' => 18, 'stroke' => 2.2])</a>
                 </div>
-                <ol class="steps">
-                    @foreach ($steps as $step)
-                        <li class="step">
-                            <span class="step-no{{ $loop->first ? ' is-sun' : '' }}">{{ $loop->iteration }}</span>
-                            <span class="step-text"><strong>{{ $step['title'] }}</strong><small>{{ $step['text'] }}</small></span>
-                        </li>
-                    @endforeach
-                </ol>
-                <a class="btn btn-white btn-lg btn-block" href="{{ route('join') }}">Hemen kaydol @include('partials.icon', ['name' => 'arrow-right', 'size' => 18, 'stroke' => 2.2])</a>
-            </div>
 
-            <div class="why">
-                <h2 class="why-title">Neden Geziyor?</h2>
-                <div class="why-grid">
-                    @foreach ($features as $feature)
-                        <div class="why-card{{ $loop->last ? ' is-last' : '' }}">
-                            <span class="why-icon tone-{{ $feature['tone'] }}">@include('partials.icon', ['name' => $feature['icon']])</span>
-                            <strong>{{ $feature['title'] }}</strong>
-                            <span>{{ $feature['text'] }}</span>
-                        </div>
-                    @endforeach
+                @foreach ($steps as $step)
+                    <div class="bento-step{{ $loop->first ? ' is-sun' : '' }}">
+                        <span class="bento-no" aria-hidden="true">{{ $loop->iteration }}</span>
+                        <span class="bento-text"><strong><span class="visually-hidden">{{ $loop->iteration }}. adım: </span>{{ $step['title'] }}</strong><span>{{ $step['text'] }}</span></span>
+                    </div>
+                @endforeach
+
+                <div class="bento-photo">
+                    <x-bg-picture :path="$howImage" :fallback="asset('images/placeholder.svg')" :mobile="[400, 440]" :widths="[640]" />
+                    @if ($facts[0]['text'] ?? null)
+                        <span class="bento-chip">@include('partials.icon', ['name' => $facts[0]['icon'], 'size' => 15, 'stroke' => 2])<span>{{ $facts[0]['text'] }}</span></span>
+                    @endif
                 </div>
+
+                @foreach ($features as $feature)
+                    <div class="bento-feature">
+                        <span class="bento-icon tone-{{ $feature['tone'] }}">@include('partials.icon', ['name' => $feature['icon']])</span>
+                        <span class="bento-text"><strong>{{ $feature['title'] }}</strong><span>{{ $feature['text'] }}</span></span>
+                    </div>
+                @endforeach
             </div>
         </section>
 

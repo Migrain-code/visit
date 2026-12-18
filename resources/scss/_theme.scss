@@ -168,7 +168,7 @@ a { transition: color .15s ease, background-color .15s ease, border-color .15s e
     .hero-slide:not(.is-active) { opacity: 0; }
     .hero-slide.is-active img { transform: scale(1.06); }
     .hero-media::before { content: ''; position: absolute; inset: 0 0 auto; height: 120px; z-index: 1; background: linear-gradient(180deg, rgba($ink-deep, .45), rgba($ink-deep, 0)); pointer-events: none; }
-    .hero-pill { top: 26px; }
+    @include below-desktop { .hero-pill { top: 26px; } }
     .hero-next { z-index: 2; }
     .hero-next:not([hidden]) { animation: hero-card-in .45s ease; }
 }
@@ -208,15 +208,31 @@ a { transition: color .15s ease, background-color .15s ease, border-color .15s e
     position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 14px;
     padding: 0 22px 24px; color: #fff;
     @include desktop {
-        position: static; order: 1; flex: 1.18 1 0; min-width: 0; justify-content: space-between; gap: 40px;
-        padding: 56px 48px; border-radius: 32px; background: $ink;
+        position: relative; order: 1; flex: 1.18 1 0; min-width: 0; justify-content: space-between; gap: 40px;
+        padding: 56px 48px; border-radius: 32px; background: $ink; overflow: hidden; isolation: isolate;
+        > :not(.hero-scene) { position: relative; z-index: 1; }
     }
 }
+// A · Yayla yolu: sol paneldeki hareketli manzara (yalnız masaüstü; telefonda arkada fotoğraf var).
+.hero-scene {
+    display: none;
+    @include desktop { display: block; position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; pointer-events: none; }
+}
+// Ortak süs hareketleri (hero manzarası + "Nasıl katılırım?" yolu).
+@keyframes scene-flow { to { stroke-dashoffset: -44; } }
+@keyframes scene-car { from { stroke-dashoffset: 452.5; } to { stroke-dashoffset: 0; } }
+@keyframes scene-glow { 0%, 100% { transform: scale(1); opacity: .14; } 50% { transform: scale(1.3); opacity: .05; } }
+@keyframes scene-drift { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(-14px); } }
+.scene-flow { animation: scene-flow 1.4s linear infinite; }
+.scene-car { animation: scene-car 8s ease-in-out infinite; }
+.scene-glow { transform-box: fill-box; transform-origin: center; animation: scene-glow 4.5s ease-in-out infinite; }
+.scene-drift { animation: scene-drift 12s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .scene-flow, .scene-car, .scene-glow, .scene-drift { animation: none; } }
 .hero-pill {
     position: absolute; top: 18px; left: 18px; display: inline-flex; align-items: center; gap: 8px;
     padding: 8px 12px; border-radius: 999px; background: rgba(#fff, .92); color: $ink; font-size: 12px; font-weight: 700;
     .dot { width: 8px; height: 8px; border-radius: 50%; background: $green-dot; }
-    @include desktop { position: static; align-self: flex-start; background: rgba(#fff, .1); color: #fff; font-size: 13px; .dot { background: #3ccf7e; } }
+    @include desktop { position: relative; top: auto; left: auto; align-self: flex-start; background: rgba(#fff, .1); color: #fff; font-size: 13px; .dot { background: #3ccf7e; } }
 }
 .hero-text {
     display: flex; flex-direction: column; gap: 14px;
@@ -357,56 +373,62 @@ a.tc-inner:hover .tc-title { color: $link; }
 }
 
 // ---------------------------------------------------------------
-// Nasıl katılırım + Neden Geziyor
+// Nasıl katılırım (bento): büyük lacivert kart + 3 adım + fotoğraf, altta 4 "neden" kartı.
+// Telefon/tablet 2 sütun, masaüstü 4 sütun (büyük kart 2×2).
 // ---------------------------------------------------------------
-.how-why { @include desktop { display: flex; flex-wrap: wrap; gap: 24px; } }
-.how-card {
-    background: $ink; border-radius: 28px; padding: 28px 22px; color: #fff; display: flex; flex-direction: column; gap: 22px;
-    h2 { margin: 0; font-size: 26px; color: #fff; }
-    @include desktop { flex: 1.18 1 0; min-width: 0; border-radius: 32px; padding: 44px; gap: 28px; h2 { font-size: 36px; } .btn { align-self: flex-start; width: auto; } }
+.bento {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
+    @include tablet { gap: 14px; }
+    @include desktop { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: minmax(190px, auto) minmax(190px, auto) auto; gap: 16px; }
 }
-.how-head { display: flex; flex-direction: column; gap: 6px; @include desktop { gap: 8px; .eyebrow { font-size: 13px; letter-spacing: .14em; } } }
-.steps {
-    list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 22px;
-    @include desktop { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.bento-hero {
+    grid-column: 1 / -1; position: relative; overflow: hidden; isolation: isolate; min-height: 220px;
+    display: flex; flex-direction: column; justify-content: space-between; gap: 28px;
+    padding: 28px 22px 22px; border-radius: 28px; background: $ink; color: #fff;
+    > :not(.bento-road) { position: relative; z-index: 1; }
+    h2 { margin: 0; font-size: 34px; line-height: 1.04; font-weight: 800; letter-spacing: -.02em; color: #fff; }
+    .btn { align-self: stretch; }
+    @include tablet { padding: 32px; .btn { align-self: flex-start; } }
+    @include desktop { grid-column: 1 / span 2; grid-row: 1 / span 2; padding: 36px; h2 { max-width: 6em; font-size: 56px; line-height: 1.02; letter-spacing: -.03em; } }
 }
-.step {
-    display: flex; gap: 14px; align-items: flex-start;
-    @include desktop { flex-direction: column; gap: 12px; }
+.bento-head { display: flex; flex-direction: column; gap: 10px; @include desktop { gap: 12px; } }
+.bento-road { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; pointer-events: none; }
+.bento-step {
+    min-width: 0; min-height: 180px; display: flex; flex-direction: column; justify-content: space-between; gap: 16px;
+    padding: 18px 16px; border-radius: 24px; background: #fff; border: 1px solid $line; color: $ink;
+    &.is-sun { background: $sun; border-color: $sun; .bento-no { background: $ink; color: $sun; } .bento-text > span { color: $ink; } }
+    @include tablet { padding: 22px; }
+    @include desktop { min-height: 0; padding: 24px; border-radius: 28px; }
 }
-.step-no {
-    width: 36px; height: 36px; border-radius: 12px; background: rgba(#fff, .12); color: #fff; font-weight: 800;
-    display: flex; align-items: center; justify-content: center; flex: none;
-    &.is-sun { background: $sun; color: $ink; }
-    @include desktop { width: 40px; height: 40px; }
+.bento-no {
+    width: 40px; height: 40px; flex: none; border-radius: 13px; background: $sun; color: $ink; font-size: 17px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center;
+    @include desktop { width: 44px; height: 44px; border-radius: 14px; font-size: 18px; }
 }
-.step-text {
+.bento-text {
     display: flex; flex-direction: column; gap: 4px;
-    strong { font-weight: 700; font-size: 16px; }
-    small { font-size: 14px; line-height: 1.5; color: rgba(#fff, .74); }
-    @include desktop { gap: 12px; strong { font-size: 17px; } small { line-height: 1.55; } }
+    strong { font-size: 15px; font-weight: 800; }
+    > span { font-size: 13px; line-height: 1.5; color: $muted; }
 }
-
-.why {
-    padding-top: 48px;
-    @include desktop { padding-top: 0; flex: 1 1 0; min-width: 0; }
+.bento-step .bento-text { @include desktop { gap: 6px; strong { font-size: 20px; } > span { font-size: 14px; } } }
+.bento-photo {
+    position: relative; overflow: hidden; min-height: 180px; border-radius: 24px; background: $ink;
+    @include desktop { min-height: 0; border-radius: 28px; }
 }
-.why-title { margin: 0 4px 16px; font-size: 26px; font-weight: 800; @include desktop { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } }
-.why-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; @include desktop { gap: 16px; height: 100%; } }
-.why-card {
-    background: #fff; border-radius: 20px; padding: 18px 16px; display: flex; flex-direction: column; gap: 10px; border: 1px solid $line;
-    strong { font-weight: 700; font-size: 15px; }
-    > span:last-child { font-size: 13px; line-height: 1.5; color: $muted; }
-    @include desktop {
-        border-radius: 24px; padding: 24px;
-        strong { font-weight: 800; font-size: 17px; }
-        > span:last-child { font-size: 14px; line-height: 1.55; }
-        .why-icon { display: none; }
-        &.is-last { background: $sun; border-color: $sun; > span:last-child { color: #3a3220; } }
-    }
+.bento-chip {
+    position: absolute; left: 10px; bottom: 10px; max-width: calc(100% - 20px); display: inline-flex; align-items: center; gap: 5px;
+    padding: 7px 10px; border-radius: 999px; background: rgba(#fff, .95); color: $ink; font-size: 12px; font-weight: 700;
+    svg { flex: none; }
+    span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    @include tablet { left: 12px; bottom: 12px; max-width: calc(100% - 24px); gap: 6px; padding: 8px 12px; }
+    @include desktop { left: 14px; bottom: 14px; max-width: calc(100% - 28px); font-size: 13px; }
 }
-.why-icon {
-    width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: $ink;
+.bento-feature {
+    min-width: 0; display: flex; flex-direction: column; gap: 10px; padding: 18px 16px; border-radius: 20px; background: #fff; border: 1px solid $line;
+    @include desktop { padding: 20px; border-radius: 24px; .bento-text strong { font-size: 16px; } }
+}
+.bento-icon {
+    width: 40px; height: 40px; flex: none; border-radius: 13px; display: flex; align-items: center; justify-content: center; color: $ink;
     &.tone-sun { background: $sun-soft; }
     &.tone-sky { background: $sky-soft; }
 }
